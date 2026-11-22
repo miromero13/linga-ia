@@ -1,4 +1,5 @@
 import { environment } from '@/environment'
+import { refreshRequest } from '@/lib/auth-api'
 import { useAuthStore } from '@/stores/auth-store'
 
 export class ApiError extends Error {
@@ -11,10 +12,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiRequest<T>(path: string, init?: RequestInit, allowRefresh = true): Promise<T> {
   const token = useAuthStore.getState().accessToken
   const response = await fetch(`${environment.apiBaseUrl}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -24,8 +26,17 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   })
 
   const payload = (await response.json().catch(() => null)) as { detail?: unknown } | null
+  if (response.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
+    try {
+      const refreshed = await refreshRequest()
+      useAuthStore.getState().setSession(refreshed.access_token, refreshed.user)
+      return apiRequest<T>(path, init, false)
+    } catch {
+      useAuthStore.getState().clearSession()
+    }
+  }
   if (!response.ok) {
-    const detail = typeof payload?.detail === 'string' ? payload.detail : 'La solicitud falló.'
+    const detail = typeof payload?.detail === 'string' ? payload.detail : 'The request failed.'
     throw new ApiError(detail, response.status)
   }
   return payload as T
