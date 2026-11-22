@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage/
+.cache/
+.eslintcache
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env/
+
+# Node and frontend builds
+node_modules/
+dist/
+build/
+.vite/
+.parcel-cache/
+.npm/
+*.tsbuildinfo
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+# Local Pi runtime state
+.atl/
+.pi/

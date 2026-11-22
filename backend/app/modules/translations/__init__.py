@@ -1,0 +1,1 @@
+"""Translation and glossary module."""
