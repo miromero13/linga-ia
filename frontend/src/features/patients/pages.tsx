@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react'
+import { HeartPulse, Plus } from 'lucide-react'
 import type { FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DatePickerField } from '@/components/ui/date-picker-field'
 import { apiRequest } from '@/lib/api-client'
+import { useAuthStore } from '@/stores/auth-store'
+import { VitalSignDialog } from '@/features/vitals/vital-sign-dialog'
 
 type Patient = { id: number; identity_type: string; identity_number: string; first_name: string; last_name: string; birth_date: string; sex: string; phone: string | null; origin: string; maternal_language: string; background: string | null; status: string }
 type PatientList = { items: Patient[]; total: number }
 const emptyPatient = { identity_type: '', identity_number: '', first_name: '', last_name: '', birth_date: '', sex: '', phone: '', origin: '', maternal_language: '', background: '' }
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100'
+const inputClass = 'mt-1 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
+const searchInputClass = 'h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-72'
+const cardClass = 'rounded-xl border border-border bg-card p-6 shadow-sm'
 
 export function PatientsPage() {
   const [patients, setPatients] = useState<Patient[]>([])
@@ -13,6 +21,9 @@ export function PatientsPage() {
   const [form, setForm] = useState(emptyPatient)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [vitalsPatient, setVitalsPatient] = useState<Patient | null>(null)
+  const canRecordVitals = useAuthStore((state) => state.user?.permissions.includes('vitals:write') ?? false)
 
   async function loadPatients(term = search) {
     setLoading(true); setError(null)
@@ -21,28 +32,40 @@ export function PatientsPage() {
       if (term.trim()) query.set('search', term.trim())
       const result = await apiRequest<PatientList>(`/patients${query.size ? `?${query}` : ''}`)
       setPatients(result.items)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to load patients.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'No se pudieron cargar los pacientes.') }
     finally { setLoading(false) }
   }
   useEffect(() => { void loadPatients('') }, [])
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(null)
+    if (!form.birth_date) { setError('Seleccioná la fecha de nacimiento.'); return }
     try {
       const created = await apiRequest<Patient>('/patients', { method: 'POST', body: JSON.stringify({ ...form, phone: form.phone || null, background: form.background || null }) })
-      setPatients((current) => [created, ...current]); setForm(emptyPatient)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to register patient.') }
+      setPatients((current) => [created, ...current]); setForm(emptyPatient); setCreateOpen(false)
+    } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo registrar el paciente.') }
   }
   const set = (key: keyof typeof emptyPatient) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
-  return <main className="mx-auto max-w-6xl space-y-8 px-6 py-10 text-slate-100">
-    <header><p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-300">Clinical records</p><h1 className="mt-2 text-3xl font-semibold">Patients</h1><p className="mt-2 text-slate-400">Search patient identity and language information, or register a patient.</p></header>
-    {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">{error}</p>}
-    <section className="space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-6"><h2 className="text-xl font-semibold">Patient directory</h2><form className="flex gap-3" onSubmit={(e) => { e.preventDefault(); void loadPatients() }}><input aria-label="Search patients" className={inputClass} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or identity number"/><button className="rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950" type="submit">Search</button></form>
-      {loading ? <p className="text-slate-400">Loading patients…</p> : patients.length ? <ul className="divide-y divide-slate-700">{patients.map((patient) => <li className="py-3" key={patient.id}><strong>{patient.first_name} {patient.last_name}</strong><span className="ml-3 text-slate-400">{patient.identity_type}: {patient.identity_number} · {patient.maternal_language}</span></li>)}</ul> : <p className="text-slate-400">No patients found.</p>}
+  return <main className="mx-auto max-w-6xl space-y-8 px-6 py-10 text-foreground">
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">Registros clínicos</p><h1 className="mt-1 text-xl font-semibold tracking-tight">Pacientes</h1><p className="mt-1 text-muted-foreground">Buscá por identidad y lengua, o registrá un paciente.</p></div><Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Crear paciente</Button></header>
+    {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Crear paciente</DialogTitle>
+          <DialogDescription>Completá los datos de identidad y contexto del paciente.</DialogDescription>
+        </DialogHeader>
+        {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={register}>
+          <label>Tipo de documento<input className={inputClass} required maxLength={40} value={form.identity_type} onChange={set('identity_type')}/></label><label>Número de documento<input className={inputClass} required maxLength={100} value={form.identity_number} onChange={set('identity_number')}/></label><label>Nombre<input className={inputClass} required maxLength={100} value={form.first_name} onChange={set('first_name')}/></label><label>Apellido<input className={inputClass} required maxLength={100} value={form.last_name} onChange={set('last_name')}/></label><label className="block">Fecha de nacimiento<DatePickerField value={form.birth_date} onChange={(value) => setForm((current) => ({ ...current, birth_date: value }))} placeholder="Seleccioná una fecha" /></label><label>Sexo<input className={inputClass} required maxLength={30} value={form.sex} onChange={set('sex')}/></label><label>Teléfono<input className={inputClass} maxLength={40} value={form.phone} onChange={set('phone')}/></label><label>Origen<input className={inputClass} required maxLength={160} value={form.origin} onChange={set('origin')}/></label><label>Lengua materna<input className={inputClass} required maxLength={100} value={form.maternal_language} onChange={set('maternal_language')}/></label><label>Antecedentes<textarea className={`${inputClass} min-h-24`} maxLength={2000} value={form.background} onChange={set('background')}/></label>
+          <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit">Crear paciente</Button></div>
+        </form>
+      </DialogContent>
+    </Dialog>
+    <section className={`${cardClass} space-y-4`}><div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-base font-semibold">Directorio de pacientes</h2><p className="mt-1 text-sm text-muted-foreground">Consultá los pacientes registrados.</p></div><form className="flex w-full gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); void loadPatients() }}><input aria-label="Buscar pacientes" className={searchInputClass} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nombre o número de documento"/><Button className="h-9 px-3" type="submit">Buscar</Button></form></div>
+      {loading ? <p className="text-muted-foreground">Cargando pacientes…</p> : patients.length ? <ul className="divide-y divide-border">{patients.map((patient) => <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={patient.id}><div><strong>{patient.first_name} {patient.last_name}</strong><span className="ml-3 text-muted-foreground">{patient.identity_type}: {patient.identity_number} · {patient.maternal_language}</span></div>{canRecordVitals && <Button className="w-full sm:w-auto" variant="outline" size="sm" type="button" onClick={() => setVitalsPatient(patient)}><HeartPulse className="size-4" aria-hidden="true" />Agregar signos vitales</Button>}</li>)}</ul> : <p className="text-muted-foreground">No se encontraron pacientes.</p>}
     </section>
-    <section className="rounded-2xl border border-slate-700 bg-slate-900 p-6"><h2 className="mb-4 text-xl font-semibold">Register patient</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={register}>
-      <label>Identity type<input className={inputClass} required maxLength={40} value={form.identity_type} onChange={set('identity_type')}/></label><label>Identity number<input className={inputClass} required maxLength={100} value={form.identity_number} onChange={set('identity_number')}/></label><label>First name<input className={inputClass} required maxLength={100} value={form.first_name} onChange={set('first_name')}/></label><label>Last name<input className={inputClass} required maxLength={100} value={form.last_name} onChange={set('last_name')}/></label><label>Birth date<input className={inputClass} type="date" required value={form.birth_date} onChange={set('birth_date')}/></label><label>Sex<input className={inputClass} required maxLength={30} value={form.sex} onChange={set('sex')}/></label><label>Phone<input className={inputClass} maxLength={40} value={form.phone} onChange={set('phone')}/></label><label>Origin<input className={inputClass} required maxLength={160} value={form.origin} onChange={set('origin')}/></label><label>Maternal language<input className={inputClass} required maxLength={100} value={form.maternal_language} onChange={set('maternal_language')}/></label><label>Background<textarea className={inputClass} maxLength={2000} value={form.background} onChange={set('background')}/></label><button className="rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950 sm:col-span-2" type="submit">Register patient</button>
-    </form></section>
+    {vitalsPatient && <VitalSignDialog open={vitalsPatient !== null} onOpenChange={(open) => { if (!open) setVitalsPatient(null) }} patientId={vitalsPatient.id} patientName={`${vitalsPatient.first_name} ${vitalsPatient.last_name}`} />}
   </main>
 }
