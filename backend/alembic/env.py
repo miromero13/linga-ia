@@ -7,6 +7,10 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
 from app.db.base import Base
+from app.shared import models as shared_models  # noqa: F401
+from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.staff import models as staff_models  # noqa: F401
+from app.modules.patients import models as patient_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
