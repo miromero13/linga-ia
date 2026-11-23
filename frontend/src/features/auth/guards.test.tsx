@@ -47,6 +47,6 @@ describe('route guards', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Access denied')).toBeInTheDocument()
+    expect(screen.getByText('Acceso denegado')).toBeInTheDocument()
   })
 })

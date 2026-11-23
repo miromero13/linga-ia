@@ -37,11 +37,11 @@ export function PermissionRoute({ permission }: { permission: string }) {
 
 export function AccessDenied() {
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-16 text-slate-100">
-      <div className="mx-auto max-w-xl rounded-2xl border border-red-400/30 bg-slate-900 p-8 shadow-xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-red-300">403</p>
-        <h1 className="mt-3 text-3xl font-semibold">Access denied</h1>
-        <p className="mt-3 text-slate-300">Your account does not have permission to view this area.</p>
+    <main className="min-h-screen bg-background px-6 py-16 text-foreground">
+      <div className="mx-auto max-w-xl rounded-xl border border-destructive/30 bg-card p-8 shadow-sm">
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-destructive">403</p>
+        <h1 className="mt-3 text-xl font-semibold tracking-tight">Acceso denegado</h1>
+        <p className="mt-3 text-muted-foreground">Tu cuenta no tiene permiso para ver esta sección.</p>
       </div>
     </main>
   )
@@ -49,8 +49,8 @@ export function AccessDenied() {
 
 function LoadingState() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 text-slate-200">
-      <p role="status">Checking session…</p>
+    <main className="grid min-h-screen place-items-center bg-background text-foreground">
+      <p role="status" className="text-sm text-muted-foreground">Verificando sesión…</p>
     </main>
   )
 }

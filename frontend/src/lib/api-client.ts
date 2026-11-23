@@ -1,6 +1,7 @@
 import { environment } from '@/environment'
 import { refreshRequest } from '@/lib/auth-api'
 import { useAuthStore } from '@/stores/auth-store'
+import { userMessage } from '@/lib/user-messages'
 
 export class ApiError extends Error {
   readonly status: number
@@ -36,7 +37,9 @@ export async function apiRequest<T>(path: string, init?: RequestInit, allowRefre
     }
   }
   if (!response.ok) {
-    const detail = typeof payload?.detail === 'string' ? payload.detail : 'The request failed.'
+    const detail = typeof payload?.detail === 'string'
+      ? userMessage(payload.detail, 'La solicitud falló.')
+      : 'La solicitud contiene datos inválidos.'
     throw new ApiError(detail, response.status)
   }
   return payload as T

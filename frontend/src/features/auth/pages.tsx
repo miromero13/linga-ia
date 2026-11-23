@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth-store'
 
+const inputClass = 'mt-2 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
+
 export function LoginPage() {
   const login = useAuthStore((state) => state.login)
   const [email, setEmail] = useState('')
@@ -21,24 +23,24 @@ export function LoginPage() {
       await login(email, password)
       navigate(destination, { replace: true })
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'Login failed.')
+      setError(loginError instanceof Error ? loginError.message : 'No se pudo iniciar sesión.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 px-6 text-slate-100">
-      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-6 rounded-2xl border border-slate-700 bg-slate-900 p-8 shadow-2xl">
+    <main className="grid min-h-screen place-items-center bg-background px-6 text-foreground">
+      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-6 rounded-xl border border-border bg-card p-8 shadow-sm">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-300">LingaIA</p>
-          <h1 className="mt-3 text-3xl font-semibold">Sign in</h1>
-          <p className="mt-2 text-slate-400">Use your assigned account to continue.</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">LingaIA</p>
+          <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground">Iniciar sesión</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Usá tu cuenta asignada para continuar.</p>
         </div>
-        <label className="block text-sm font-medium">
-          Email
+        <label className="block text-sm font-medium text-foreground">
+          Correo electrónico
           <input
-            className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-300"
+            className={inputClass}
             type="email"
             autoComplete="email"
             value={email}
@@ -46,10 +48,10 @@ export function LoginPage() {
             required
           />
         </label>
-        <label className="block text-sm font-medium">
-          Password
+        <label className="block text-sm font-medium text-foreground">
+          Contraseña
           <input
-            className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100 outline-none focus:border-cyan-300"
+            className={inputClass}
             type="password"
             autoComplete="current-password"
             value={password}
@@ -57,9 +59,9 @@ export function LoginPage() {
             required
           />
         </label>
-        {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">{error}</p>}
-        <button className="w-full rounded-lg bg-cyan-300 px-4 py-2 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
+        {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        <button className="h-10 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={submitting}>
+          {submitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
         </button>
       </form>
     </main>
@@ -69,9 +71,9 @@ export function LoginPage() {
 export function FeaturePage({ title, description }: { title: string; description: string }) {
   return (
     <section className="mx-auto max-w-6xl px-6 py-10">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-300">Sprint 1</p>
-      <h1 className="mt-3 text-3xl font-semibold text-slate-100">{title}</h1>
-      <p className="mt-3 max-w-2xl text-slate-400">{description}</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">Operación clínica</p>
+      <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+      <p className="mt-3 max-w-2xl text-muted-foreground">{description}</p>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { environment } from '@/environment'
 import type { AuthUser } from '@/stores/auth-store'
+import { userMessage } from '@/lib/user-messages'
 
 export type AuthResponse = {
   access_token: string
@@ -30,7 +31,9 @@ async function requestAuth<T>(path: string, init?: RequestInit): Promise<T> {
   })
   const payload = (await response.json().catch(() => null)) as { detail?: unknown } | null
   if (!response.ok) {
-    const detail = typeof payload?.detail === 'string' ? payload.detail : 'Authentication request failed.'
+    const detail = typeof payload?.detail === 'string'
+      ? userMessage(payload.detail, 'La solicitud de autenticación falló.')
+      : 'La solicitud de autenticación contiene datos inválidos.'
     throw new AuthApiError(detail, response.status)
   }
   return payload as T

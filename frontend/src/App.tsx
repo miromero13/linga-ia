@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { transcribePcm } from '@/features/transcription/api'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   createPcmCapture,
   describeCaptureError,
@@ -141,15 +142,19 @@ function App() {
             {statusLabels[captureStatus]}
           </span>
         </div>
-        <select
-          id="source-language"
+        <Select
           value={sourceLanguage}
-          onChange={(event) => setSourceLanguage(event.target.value as SourceLanguage)}
+          onValueChange={(value) => setSourceLanguage(value as SourceLanguage)}
           disabled={isRecording || captureStatus === 'transcribing'}
         >
-          <option value="quy">Quechua (quy)</option>
-          <option value="ayr">Aymara (ayr)</option>
-        </select>
+          <SelectTrigger id="source-language" className="!h-10 w-full">
+            <SelectValue placeholder="Seleccioná el idioma" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="quy">Quechua (quy)</SelectItem>
+            <SelectItem value="ayr">Aymara (ayr)</SelectItem>
+          </SelectContent>
+        </Select>
       </section>
 
       <section className="panel capture-panel" aria-labelledby="capture-title">

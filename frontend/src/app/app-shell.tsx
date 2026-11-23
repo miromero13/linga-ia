@@ -2,10 +2,10 @@ import { Link, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth-store'
 
 const navigation = [
-  { href: '/', label: 'Transcription' },
-  { href: '/admin/users', label: 'Users', permission: 'users:read' },
-  { href: '/staff', label: 'Staff', permission: 'staff:read' },
-  { href: '/patients', label: 'Patients', permission: 'patients:read' },
+  { href: '/', label: 'Transcripción' },
+  { href: '/admin/users', label: 'Usuarios', permission: 'users:read' },
+  { href: '/staff', label: 'Personal', permission: 'staff:read' },
+  { href: '/patients', label: 'Pacientes', permission: 'patients:read' },
 ]
 
 export function AppShell() {
@@ -13,26 +13,34 @@ export function AppShell() {
   const logout = useAuthStore((state) => state.logout)
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/90">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-4">
           <div>
-            <Link to="/" className="font-semibold tracking-wide">LingaIA</Link>
-            <p className="text-xs text-slate-400">Intercultural care workspace</p>
+            <Link to="/" className="font-semibold tracking-tight text-foreground">LingaIA</Link>
+            <p className="text-xs text-muted-foreground">Espacio de atención intercultural</p>
           </div>
-          <nav className="flex flex-wrap items-center gap-3" aria-label="Main navigation">
+          <nav className="flex flex-wrap items-center gap-1" aria-label="Navegación principal">
             {navigation
               .filter((item) => !item.permission || user?.permissions.includes(item.permission))
               .map((item) => (
-                <Link key={item.href} to={item.href} className="rounded-md px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white">
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
                   {item.label}
                 </Link>
               ))}
           </nav>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-400 sm:inline">{user?.display_name}</span>
-            <button type="button" onClick={() => void logout()} className="rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800">
-              Sign out
+            <span className="hidden text-sm text-muted-foreground sm:inline">{user?.display_name}</span>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              Cerrar sesión
             </button>
           </div>
         </div>
