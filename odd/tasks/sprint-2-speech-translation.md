@@ -22,7 +22,7 @@ Feature: speech-translation
 - T3 [S5, S6, S8, S9] Define ASR language capability metadata, model/version and latency events, stable unsupported-language handling, and repeatable WER evaluation coverage for supported languages. Route: backend AI ASR, frontend language state, evaluation docs/tests. Commit: `e699257`.
 - T4 [S7, S8, S9] Implement the protected `POST /translations` contract behind a provider interface, normalize failures/timeouts, and render original text plus Spanish translation without clinical persistence on failure. Route: backend translations, frontend translation UI, tests. Commit: `048bd6a`.
 - T5 [S7, S8] Add documented chrF++ baseline/evaluation command and reconcile Sprint 2 documentation with the delivered contracts and verification evidence. Route: evaluation, docs, tests. Commit: `d0cd40d`.
-- T6 [S8, S9] Run the complete Sprint 2 verification: backend tests, frontend tests/build, authentication/permission checks, protocol regression checks and documented evaluation checks. Route: tests/docs. Commit: pending.
+- T6 [S8, S9] Run the complete Sprint 2 verification: backend tests, frontend tests/build, authentication/permission checks, protocol regression checks and documented evaluation checks. Route: tests/docs. Commit: `82e55f7`.
 
 ## Log
 
@@ -35,3 +35,4 @@ L6: T3 completed in commit `e699257`. ASR capabilities now declare supported Que
 L7: T4 completed in commit `048bd6a`. Protected `POST /translations` now accepts source language, source text and model metadata, returns original plus Spanish translation, uses a provider protocol, and normalizes provider failures to a stable 503 response. The frontend requests translation after streaming stops and renders original/Spanish text side by side. Focused backend verification passed (`17 passed`), frontend translation/stream tests passed (`3`), and the production build succeeded with the existing chunk-size warning.
 L8: T5 completed in commit `d0cd40d`. Added deterministic chrF++ scoring, a translation evaluation CLI, a local manifest template, and documented commands. No real consented translation dataset exists locally, so the actual baseline score remains a documented pending check rather than invented evidence.
 L9: Complete verification passed: backend `70 passed` with 2 existing dependency deprecation warnings; frontend `6 passed` across 3 test files; frontend production build succeeded with the existing Vite chunk-size warning; `git diff --check` passed. The actual chrF++ baseline remains unavailable because no consented local translation dataset exists.
+L10: T6 completed in commit `82e55f7`; all runnable Sprint 2 verification checks passed. The missing real chrF++ baseline is an external-data blocker, not a failed test.
