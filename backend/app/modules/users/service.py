@@ -137,7 +137,7 @@ def deactivate_user(db: Session, user: User, actor_id: int) -> None:
     db.commit()
 
 
-def seed_initial_rbac(db: Session) -> None:
+def seed_initial_rbac(db: Session, *, commit: bool = True) -> None:
     """Idempotently create the stable permission and role catalog."""
 
     permissions = {
@@ -159,4 +159,6 @@ def seed_initial_rbac(db: Session) -> None:
             db.add(role)
             roles[name] = role
         role.permissions = [permissions[key] for key in permission_keys]
-    db.commit()
+    db.flush()
+    if commit:
+        db.commit()
