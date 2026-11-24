@@ -39,6 +39,29 @@ Run the backend with `.[asr]`, configure `GOOGLE_TRANSLATE_API_KEY`, start the f
 
 Default models are `pollitoconpapass/whisper-small-cuzco-quechua` for `quy` and `Omar-Condori/whisper-small-aymara` for `ayr`. The CLI accepts `--model-id-quy` and `--model-id-ayr`; the legacy `--model-id` option applies one model to every language. Override live runtime models with `WHISPER_MODEL_QUY` and `WHISPER_MODEL_AYR`; select the runtime with `WHISPER_DEVICE`. Guaraní (`grn`) remains explicitly unavailable until a validated ASR model is configured.
 
+## Translation chrF++ baseline
+
+Prepare a separate local JSONL manifest from `translation-manifest.template.jsonl` with human-verified Spanish references and the system hypotheses. Do not commit recordings, personal data, consent evidence or generated reports.
+
+Validate the manifest without scoring:
+
+```bash
+cd backend
+.venv/bin/python -m app.ai.translation.evaluate \
+  --manifest ../evaluation/translation-manifest.jsonl \
+  --validate-only
+```
+
+Run the reproducible baseline and write the report explicitly:
+
+```bash
+.venv/bin/python -m app.ai.translation.evaluate \
+  --manifest ../evaluation/translation-manifest.jsonl \
+  --output ../evaluation/translation-report.json
+```
+
+The report contains overall and per-language chrF++ scores on a 0–100 scale. The repository defines the evaluator and template, but no real consented translation dataset is present locally yet; therefore an actual Sprint 2 baseline score remains pending dataset availability.
+
 ## Interpretation
 
-Compare WER and CER by language, variant, and speaker. Keep the evaluation set fixed, inspect failed samples, and record model ID, device, dependency versions, and manifest provenance. Chunked CPU inference has no real-time or partial-text latency guarantee. Accuracy, dialect fit, fairness, licensing, and operational behavior still require review before deployment.
+Compare WER and CER by language, variant, and speaker. Compare chrF++ by source language. Keep each evaluation set fixed, inspect failed samples, and record model ID, provider, dependency versions, and manifest provenance. Chunked CPU inference has no real-time or partial-text latency guarantee. Accuracy, dialect fit, fairness, licensing, and operational behavior still require review before deployment.
