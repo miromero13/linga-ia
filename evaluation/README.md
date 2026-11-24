@@ -37,7 +37,7 @@ The model is downloaded only when the explicit evaluation or live smoke-test com
 
 Run the backend with `.[asr]`, start the frontend, select a supported source language, press **Grabar en vivo**, and then **Detener y procesar**. The browser sends authenticated 16 kHz mono PCM chunks through the WebSocket. Meta MMS and local NLLB load lazily and remain cached in the backend process. The evaluation commands remain offline and are the reproducible WER/chrF++ gates.
 
-Default models are `pollitoconpapass/whisper-small-cuzco-quechua` for `quy` and `Omar-Condori/whisper-small-aymara` for `ayr`. The CLI accepts `--model-id-quy` and `--model-id-ayr`; the legacy `--model-id` option applies one model to every language. Override live runtime models with `WHISPER_MODEL_QUY` and `WHISPER_MODEL_AYR`; select the runtime with `WHISPER_DEVICE`. Guaraní (`grn`) remains explicitly unavailable until a validated ASR model is configured.
+Default ASR models are `pollitoconpapass/whisper-small-cuzco-quechua` for `quy` and `Omar-Condori/whisper-small-aymara` for `ayr`. The CLI accepts `--model-id-quy` and `--model-id-ayr`; the legacy `--model-id` option applies one model to every language. The live translation provider defaults to `facebook/nllb-200-distilled-600M` and can be changed with `TRANSLATION_MODEL_ID`; select its runtime with `TRANSLATION_DEVICE`. Override live ASR models with `WHISPER_MODEL_QUY` and `WHISPER_MODEL_AYR`; select the ASR runtime with `WHISPER_DEVICE`. Guaraní (`grn`) remains explicitly unavailable until a validated ASR model is configured.
 
 ## Translation chrF++ baseline
 
