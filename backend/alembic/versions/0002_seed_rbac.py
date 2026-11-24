@@ -29,11 +29,12 @@ PERMISSIONS = {
     "vitals:read": "Read patient vital signs",
     "vitals:write": "Record patient vital signs",
     "audit:read": "Read audit events",
+    "translations:use": "Use speech recognition and translation",
 }
 
 ROLE_PERMISSIONS = {
     "Administrator": tuple(PERMISSIONS),
-    "Physician": ("patients:read", "vitals:read", "staff:read"),
+    "Physician": ("patients:read", "vitals:read", "staff:read", "translations:use"),
     "Nurse": ("patients:read", "vitals:read", "vitals:write", "staff:read"),
     "Administrative staff": ("patients:read", "patients:write", "staff:read"),
     "Patient": ("patients:read", "vitals:read"),
