@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, WebSocket, WebSocketException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,6 +51,44 @@ def require_permission(permission: str) -> Callable:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to perform this action.",
             )
+        return user
+
+    return permission_dependency
+
+
+def get_current_websocket_user(
+    websocket: WebSocket,
+    db: Session = Depends(get_db),
+) -> User:
+    """Resolve an active user from a WebSocket bearer token."""
+
+    token = websocket.query_params.get("access_token")
+    authorization = websocket.headers.get("authorization", "")
+    if not token and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    if not token:
+        raise WebSocketException(code=1008, reason="Authentication required.")
+
+    try:
+        payload = decode_access_token(token)
+        user_id = int(payload["sub"])
+    except (ValueError, KeyError, jwt.InvalidTokenError) as exc:
+        raise WebSocketException(code=1008, reason="Authentication required.") from exc
+
+    user = db.scalar(select(User).where(User.id == user_id))
+    if user is None or user.status != "active":
+        raise WebSocketException(code=1008, reason="Authentication required.")
+    return user
+
+
+def require_websocket_permission(permission: str) -> Callable:
+    """Build a dependency that enforces one permission during a WebSocket handshake."""
+
+    def permission_dependency(
+        user: User = Depends(get_current_websocket_user),
+    ) -> User:
+        if permission not in user_permissions(user):
+            raise WebSocketException(code=1008, reason="Permission denied.")
         return user
 
     return permission_dependency

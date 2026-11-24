@@ -1,16 +1,78 @@
 import asyncio
+from collections.abc import Generator
 import struct
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+from starlette.websockets import WebSocketDisconnect
 
-import app.main as main_module
 from app.ai.asr.live import LiveASRCoordinator
 from app.ai.asr.segmentation import CHUNK_BYTES
+from app.core.security import create_access_token, hash_password
+from app.db.base import Base
+from app.db.session import get_db
 from app.main import app
+from app.modules.auth.models import Permission, Role, User
+from app.modules.translations import transport as transport_module
 
-client = TestClient(app)
+
+client: TestClient
+access_token: str
+
+
+@pytest.fixture(autouse=True)
+def authorized_app() -> Generator[None, None, None]:
+    global access_token, client
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    def override_get_db() -> Generator[Session, None, None]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.state.test_session_factory = session_factory
+    db = session_factory()
+    permission = Permission(
+        key="translations:use",
+        description="Use speech recognition and translation.",
+    )
+    role = Role(name="Tester", description="ASR test user.", permissions=[permission])
+    user = User(
+        email="doctor@example.com",
+        display_name="Dr. Test",
+        password_hash=hash_password("correct-password"),
+        status="active",
+        roles=[role],
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    access_token, _ = create_access_token(user.id, ["translations:use"])
+    db.close()
+    client = TestClient(
+        app,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    yield
+
+    app.dependency_overrides.clear()
+    del app.state.test_session_factory
+    Base.metadata.drop_all(engine)
 
 
 class FakeLiveAdapter:
@@ -34,7 +96,7 @@ class FakeTranslator:
 
 @pytest.fixture(autouse=True)
 def fake_live_asr(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(main_module, "live_asr", LiveASRCoordinator(FakeLiveAdapter))
+    monkeypatch.setattr(transport_module, "live_asr", LiveASRCoordinator(FakeLiveAdapter))
 
 
 def audio_start(language_code: str = "quy") -> dict[str, object]:
@@ -68,7 +130,7 @@ def test_transcribe_returns_mms_text_and_translation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_translator = FakeTranslator()
-    monkeypatch.setattr(main_module, "translator", fake_translator)
+    monkeypatch.setattr(transport_module, "translator", fake_translator)
     response = client.post(
         "/transcribe?language_code=quy",
         content=b"\xd0\x07" * 100,
@@ -90,7 +152,7 @@ def test_transcribe_reports_translation_failure(
         async def translate(self, text: str, language_code: str) -> str:
             raise RuntimeError("Google Translation is unavailable: set GOOGLE_TRANSLATE_API_KEY")
 
-    monkeypatch.setattr(main_module, "translator", BrokenTranslator())
+    monkeypatch.setattr(transport_module, "translator", BrokenTranslator())
     response = client.post(
         "/transcribe?language_code=ayr",
         content=b"\xd0\x07" * 100,
@@ -111,14 +173,56 @@ def test_transcribe_rejects_incomplete_pcm() -> None:
     assert response.status_code == 400
 
 
+def test_transcribe_rejects_anonymous_requests() -> None:
+    with TestClient(app) as unauthenticated_client:
+        response = unauthenticated_client.post(
+            "/transcribe?language_code=quy",
+            content=b"\x00\x00",
+            headers={"content-type": "application/octet-stream"},
+        )
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Authentication required."}
+
+
+def test_websocket_rejects_anonymous_connections() -> None:
+    with TestClient(app) as unauthenticated_client:
+        with pytest.raises(WebSocketDisconnect) as disconnect:
+            with unauthenticated_client.websocket_connect("/ws"):
+                pass
+
+    assert disconnect.value.code == 1008
+
+
+def test_websocket_rejects_users_without_translation_permission() -> None:
+    db = app.state.test_session_factory()
+    user = User(
+        email="nurse@example.com",
+        display_name="Nurse Test",
+        password_hash=hash_password("correct-password"),
+        status="active",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token, _ = create_access_token(user.id, [])
+    db.close()
+
+    with pytest.raises(WebSocketDisconnect) as disconnect:
+        with client.websocket_connect(f"/ws?access_token={token}"):
+            pass
+
+    assert disconnect.value.code == 1008
+
+
 def test_websocket_starts_audio_and_lazily_loads_language() -> None:
-    with client.websocket_connect("/ws") as websocket:
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         assert websocket.receive_json() == {"type": "ready"}
         start(websocket, "ayr")
 
 
 def test_loading_event_precedes_audio_ready() -> None:
-    with client.websocket_connect("/ws") as websocket:
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         assert websocket.receive_json() == {"type": "ready"}
         websocket.send_json(audio_start())
         assert websocket.receive_json() == {
@@ -130,7 +234,7 @@ def test_loading_event_precedes_audio_ready() -> None:
 
 
 def test_websocket_acknowledges_sequence_gaps_and_rejects_stale_frames() -> None:
-    with client.websocket_connect("/ws") as websocket:
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         websocket.receive_json()
         start(websocket)
         websocket.send_bytes(audio_frame(0, b"\x00\x00"))
@@ -145,7 +249,7 @@ def test_websocket_acknowledges_sequence_gaps_and_rejects_stale_frames() -> None
 
 def test_three_second_chunks_are_transcribed_as_they_arrive() -> None:
     payload = b"\xd0\x07" * (CHUNK_BYTES // 2)
-    with client.websocket_connect("/ws") as websocket:
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         websocket.receive_json()
         start(websocket)
         websocket.send_bytes(audio_frame(0, payload))
@@ -160,7 +264,7 @@ def test_three_second_chunks_are_transcribed_as_they_arrive() -> None:
 
 
 def test_short_final_chunk_is_flushed_on_stop() -> None:
-    with client.websocket_connect("/ws") as websocket:
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         websocket.receive_json()
         start(websocket, "ayr")
         websocket.send_bytes(audio_frame(0, b"\xd0\x07" * 100))
@@ -177,8 +281,8 @@ def test_unavailable_model_is_reported_without_closing_socket(monkeypatch: pytes
         def load_languages(self, language_codes: list[str]) -> None:
             raise RuntimeError("Whisper dependencies are unavailable")
 
-    monkeypatch.setattr(main_module, "live_asr", LiveASRCoordinator(BrokenAdapter))
-    with client.websocket_connect("/ws") as websocket:
+    monkeypatch.setattr(transport_module, "live_asr", LiveASRCoordinator(BrokenAdapter))
+    with client.websocket_connect(f"/ws?access_token={access_token}") as websocket:
         websocket.receive_json()
         websocket.send_json(audio_start())
         event = websocket.receive_json()
