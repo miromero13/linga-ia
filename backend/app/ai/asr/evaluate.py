@@ -10,7 +10,11 @@ from .manifest import ManifestValidationError, load_manifest, manifest_summary
 from .runner import run_evaluation
 
 
-DEFAULT_MODEL_ID = "pollitoconpapass/whisper-small-cuzco-quechua"
+DEFAULT_MODEL_IDS = {
+    "quy": "pollitoconpapass/whisper-small-cuzco-quechua",
+    "ayr": "Omar-Condori/whisper-small-aymara",
+}
+DEFAULT_MODEL_ID = DEFAULT_MODEL_IDS["quy"]
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -18,7 +22,12 @@ def _parser() -> argparse.ArgumentParser:
         description="Validate a local JSONL manifest or run an offline Whisper ASR evaluation."
     )
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--model-id", default=DEFAULT_MODEL_ID)
+    parser.add_argument(
+        "--model-id",
+        help="Use one model for every language (legacy compatibility option).",
+    )
+    parser.add_argument("--model-id-quy", default=DEFAULT_MODEL_IDS["quy"])
+    parser.add_argument("--model-id-ayr", default=DEFAULT_MODEL_IDS["ayr"])
     parser.add_argument("--device", default="cpu")
     parser.add_argument(
         "--output",
@@ -64,7 +73,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         from .whisper import WhisperAdapter, WhisperAdapterError
 
-        model_ids = {"quy": args.model_id, "ayr": args.model_id}
+        model_ids = {
+            "quy": args.model_id or args.model_id_quy,
+            "ayr": args.model_id or args.model_id_ayr,
+        }
         adapter = WhisperAdapter(model_ids=model_ids, device=args.device)
         adapter.load_languages(sample.language_code for sample in samples)
         report = run_evaluation(adapter, samples)

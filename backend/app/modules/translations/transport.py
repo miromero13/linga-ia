@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from ...ai.asr.capabilities import SUPPORTED_LANGUAGE_CODES
 from ...ai.asr.live import LiveASRCoordinator
 from ...ai.asr.segmentation import SpeechSegmenter
 from ...ai.translation import TranslationCoordinator
@@ -31,7 +32,6 @@ PCM_CHANNELS = 1
 PCM_BYTES_PER_SAMPLE = 2
 MAX_AUDIO_WINDOW_BYTES = PCM_SAMPLE_RATE_HZ * PCM_BYTES_PER_SAMPLE * 8
 MAX_AUDIO_FRAME_PAYLOAD_BYTES = 128 * 1024
-SUPPORTED_LANGUAGE_CODES = frozenset({"ayr", "quy"})
 MAX_LOG_DETAIL_LENGTH = 300
 
 router = APIRouter(tags=["translations"])

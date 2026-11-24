@@ -2,7 +2,23 @@ import json
 from pathlib import Path
 import sys
 
-from app.ai.asr.evaluate import main
+from app.ai.asr.evaluate import _parser, main
+
+
+def test_parser_accepts_per_language_model_ids() -> None:
+    args = _parser().parse_args(
+        [
+            "--manifest",
+            "manifest.jsonl",
+            "--model-id-quy",
+            "quechua-model",
+            "--model-id-ayr",
+            "aymara-model",
+        ]
+    )
+
+    assert args.model_id_quy == "quechua-model"
+    assert args.model_id_ayr == "aymara-model"
 
 
 def test_validate_only_does_not_import_heavy_dependencies(

@@ -8,6 +8,20 @@ export type CaptureStatus =
   | 'error'
 
 export type SourceLanguage = 'ayr' | 'quy'
+export type LanguageCapabilityCode = SourceLanguage | 'grn'
+
+export type LanguageCapability = {
+  code: LanguageCapabilityCode
+  label: string
+  status: 'supported' | 'unsupported'
+  modelFamily: string | null
+}
+
+export const SOURCE_LANGUAGE_OPTIONS: LanguageCapability[] = [
+  { code: 'quy', label: 'Quechua', status: 'supported', modelFamily: 'Whisper/MMS' },
+  { code: 'ayr', label: 'Aymara', status: 'supported', modelFamily: 'Whisper/MMS' },
+  { code: 'grn', label: 'Guaraní', status: 'unsupported', modelFamily: null },
+]
 
 export type PcmCapture = {
   audioContext: AudioContext

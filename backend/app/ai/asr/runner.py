@@ -181,4 +181,11 @@ def run_evaluation(
     model_id = getattr(adapter, "model_id", None)
     if isinstance(model_id, str) and model_id:
         report["model_id"] = model_id
+    model_ids = getattr(adapter, "model_ids", None)
+    if isinstance(model_ids, dict):
+        report["model_ids"] = {
+            str(language_code): str(model_name)
+            for language_code, model_name in sorted(model_ids.items())
+            if isinstance(model_name, str) and model_name
+        }
     return report

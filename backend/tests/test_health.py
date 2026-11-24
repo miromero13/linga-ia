@@ -126,6 +126,32 @@ def test_health_returns_stable_payload() -> None:
     assert client.get("/health").json() == {"status": "ok", "service": "lingaia-backend"}
 
 
+def test_language_capabilities_require_permission_and_expose_readiness() -> None:
+    response = client.get("/translations/languages")
+
+    assert response.status_code == 200
+    assert response.json()["languages"] == [
+        {
+            "code": "quy",
+            "label": "Quechua",
+            "status": "supported",
+            "model_family": "Whisper/MMS",
+        },
+        {
+            "code": "ayr",
+            "label": "Aymara",
+            "status": "supported",
+            "model_family": "Whisper/MMS",
+        },
+        {
+            "code": "grn",
+            "label": "Guaraní",
+            "status": "unsupported",
+            "model_family": None,
+        },
+    ]
+
+
 def test_transcribe_returns_mms_text_and_translation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

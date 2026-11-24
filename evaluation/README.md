@@ -25,18 +25,19 @@ This harness measures source transcription quality for Quechua and Aymara. It is
    ```bash
    .venv/bin/python -m app.asr.evaluate \
      --manifest ../evaluation/manifest.jsonl \
-     --model-id pollitoconpapass/whisper-small-cuzco-quechua \
+     --model-id-quy pollitoconpapass/whisper-small-cuzco-quechua \
+     --model-id-ayr Omar-Condori/whisper-small-aymara \
      --device cpu \
      --output ../evaluation/report.json
    ```
 
-The model is downloaded only when the explicit evaluation or live smoke-test command is run. Reports are written only with an explicit `--output`; audio is never uploaded or persisted by the application.
+The model is downloaded only when the explicit evaluation or live smoke-test command is run. Reports are written only with an explicit `--output`; audio is never uploaded or persisted by the application. Only recordings with documented native-speaker consent and human-verified reference text may enter the evaluation manifest. Keep consent evidence outside the repository and use non-identifying speaker IDs.
 
-## Live chunked mode
+## Live streaming mode
 
-Run the backend with `.[asr]`, configure `GOOGLE_TRANSLATE_API_KEY`, start the frontend, select a source language, press **Grabar**, and then **Detener y traducir**. The browser sends one complete 16 kHz mono PCM request. Meta MMS loads lazily and remains cached in the backend process; Spanish translation uses Google Cloud Translation. Inference may take several seconds, especially on CPU; this UI does not use real-time transcription.
+Run the backend with `.[asr]`, configure `GOOGLE_TRANSLATE_API_KEY`, start the frontend, select a supported source language, press **Grabar en vivo**, and then **Detener y procesar**. The browser sends authenticated 16 kHz mono PCM chunks through the WebSocket. Meta MMS loads lazily and remains cached in the backend process; Spanish translation uses Google Cloud Translation. The evaluation command remains offline and is the reproducible WER gate.
 
-Default models are `pollitoconpapass/whisper-small-cuzco-quechua` for `quy` and `Omar-Condori/whisper-small-aymara` for `ayr`. Override them with `WHISPER_MODEL_QUY` and `WHISPER_MODEL_AYR`; select the runtime with `WHISPER_DEVICE`.
+Default models are `pollitoconpapass/whisper-small-cuzco-quechua` for `quy` and `Omar-Condori/whisper-small-aymara` for `ayr`. The CLI accepts `--model-id-quy` and `--model-id-ayr`; the legacy `--model-id` option applies one model to every language. Override live runtime models with `WHISPER_MODEL_QUY` and `WHISPER_MODEL_AYR`; select the runtime with `WHISPER_DEVICE`. Guaraní (`grn`) remains explicitly unavailable until a validated ASR model is configured.
 
 ## Interpretation
 

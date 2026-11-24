@@ -12,7 +12,12 @@ import {
   type TranscriptionEvent,
   type TranscriptionStream,
 } from '@/features/transcription/api'
-import type { CaptureStatus, PcmCapture } from '@/features/transcription/types'
+import {
+  SOURCE_LANGUAGE_OPTIONS,
+  type CaptureStatus,
+  type PcmCapture,
+  type SourceLanguage,
+} from '@/features/transcription/types'
 import { useRecordingStore } from '@/stores/recording-store'
 
 function App() {
@@ -193,7 +198,10 @@ function App() {
         <Select
           value={sourceLanguage}
           onValueChange={(value) => {
-            if (value) setSourceLanguage(value)
+            const selected = SOURCE_LANGUAGE_OPTIONS.find((option) => option.code === value)
+            if (selected?.status === 'supported') {
+              setSourceLanguage(selected.code as SourceLanguage)
+            }
           }}
           disabled={isRecording || isBusy}
         >
@@ -201,8 +209,11 @@ function App() {
             <SelectValue placeholder="Seleccioná el idioma" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="quy">Quechua (quy)</SelectItem>
-            <SelectItem value="ayr">Aymara (ayr)</SelectItem>
+            {SOURCE_LANGUAGE_OPTIONS.map((option) => (
+              <SelectItem key={option.code} value={option.code} disabled={option.status === 'unsupported'}>
+                {option.label} ({option.code}){option.status === 'unsupported' ? ' · modelo no disponible' : ''}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </section>
