@@ -26,6 +26,8 @@ class Settings:
     refresh_token_days: int = 7
     refresh_cookie_name: str = "lingaia_refresh_token"
     secure_cookies: bool = False
+    translation_model_id: str = "facebook/nllb-200-distilled-600M"
+    translation_device: str = "cpu"
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -49,6 +51,8 @@ class Settings:
             refresh_token_days=int(os.getenv("REFRESH_TOKEN_DAYS", str(cls.refresh_token_days))),
             refresh_cookie_name=os.getenv("REFRESH_COOKIE_NAME", cls.refresh_cookie_name).strip() or cls.refresh_cookie_name,
             secure_cookies=secure_cookies,
+            translation_model_id=os.getenv("TRANSLATION_MODEL_ID", cls.translation_model_id).strip() or cls.translation_model_id,
+            translation_device=os.getenv("TRANSLATION_DEVICE", cls.translation_device).strip() or cls.translation_device,
         )
 
 

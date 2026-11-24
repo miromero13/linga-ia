@@ -1,6 +1,6 @@
 # LingaIA
 
-LingaIA captures complete browser microphone recordings and returns the original Quechua (`quy`) or Aymara (`ayr`) text together with a Spanish translation. The browser sends one 16 kHz mono PCM request after the user selects **Detener y traducir**; there is no real-time transcription path in the product UI.
+LingaIA captures browser microphone audio and streams 16 kHz mono PCM through an authenticated WebSocket. It returns Quechua (`quy`) or Aymara (`ayr`) source text together with an approximate Spanish translation generated locally by NLLB; no external translation API key is required.
 
 ## Quick start (local development)
 
@@ -16,7 +16,7 @@ cp .env.example .env  # optional; fill in provider credentials as needed
 .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The backend reads `GOOGLE_TRANSLATE_API_KEY` for Google Cloud Translation and `FRONTEND_ORIGIN` for the allowed browser origin. The first ASR request may load `facebook/mms-1b-all`; it remains cached in process memory and is reused for later recordings.
+The backend reads `FRONTEND_ORIGIN`, `TRANSLATION_MODEL_ID` and `TRANSLATION_DEVICE`. The first ASR or translation request may download and load local models; they remain cached in process memory and are reused for later requests.
 
 Check the local health route:
 
@@ -34,19 +34,13 @@ npm run dev
 
 The frontend uses Vite, React, TypeScript, Tailwind CSS, shadcn/ui and Zustand. The complete shadcn catalog is available under `frontend/src/components/ui/`; application features should import shared components from there instead of creating duplicate primitives.
 
-Open the Vite URL, choose Quechua or Aymara, allow microphone access, press **Grabar**, and then **Detener y transcribir**. Model loading and CPU inference may take several seconds.
+Open the Vite URL, sign in with a user that has `translations:use`, choose Quechua or Aymara, allow microphone access, press **Grabar en vivo**, and then **Detener y procesar**. Model loading and CPU inference may take several seconds.
 
 ## Backend contract
 
 The local API uses stable routes without a URL version prefix.
 
-`POST /transcribe?language_code=quy|ayr` accepts complete signed 16-bit little-endian mono PCM at 16 kHz and returns:
-
-```json
-{"source_text":"…","translation":"…"}
-```
-
-The endpoint uses Meta MMS for ASR and Google Cloud Translation v2 for translation. Audio is not persisted. Missing API configuration, quota or authorization failures, unavailable downloads, unsupported language codes, and inference failures return actionable HTTP errors.
+`POST /transcribe?language_code=quy|ayr` accepts complete signed 16-bit little-endian mono PCM at 16 kHz and returns source text plus a local NLLB translation. `POST /translations` accepts source text and model metadata for an explicit translation request. Audio and clinical records are not persisted by these endpoints. Missing model dependencies, unavailable downloads, unsupported language codes and inference failures return actionable HTTP errors.
 
 ## Evaluation and tests
 

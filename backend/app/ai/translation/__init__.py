@@ -1,5 +1,15 @@
 """Machine-translation adapters and coordination."""
 
-from .service import GoogleTranslator, TranslationCoordinator, TranslationError
+from .service import (
+    LocalNLLBTranslator,
+    NLLBTranslator,
+    TranslationCoordinator,
+    TranslationError,
+)
 
-__all__ = ["GoogleTranslator", "TranslationCoordinator", "TranslationError"]
+__all__ = [
+    "LocalNLLBTranslator",
+    "NLLBTranslator",
+    "TranslationCoordinator",
+    "TranslationError",
+]

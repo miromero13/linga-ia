@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from app.ai.translation import GoogleTranslator, TranslationError
+from app.ai.translation import NLLBTranslator, TranslationError
 
 
 def main() -> int:
-    print("LingaIA - Google Translation test")
+    print("LingaIA - traducción local NLLB")
     language_code = input("Idioma (quy=Quechua, ayr=Aymara): ").strip().lower()
     text = input("Texto a traducir: ").strip()
 
@@ -18,7 +18,7 @@ def main() -> int:
         return 1
 
     try:
-        translation = GoogleTranslator().translate(text, language_code)
+        translation = NLLBTranslator().translate(text, language_code)
     except TranslationError as exc:
         print(f"Error de traducción: {exc}")
         return 1

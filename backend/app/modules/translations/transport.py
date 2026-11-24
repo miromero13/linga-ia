@@ -105,9 +105,7 @@ def describe_translation_exception(exception: Exception) -> str:
     detail = str(exception).strip()
     if detail:
         return detail
-    return (
-        "Google Translation is unavailable. Set GOOGLE_TRANSLATE_API_KEY in the backend environment."
-    )
+    return "Local translation is unavailable. Install the optional ASR extra and verify the NLLB model configuration."
 
 
 def bounded_log_detail(exception: Exception) -> str:

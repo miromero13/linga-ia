@@ -1,17 +1,21 @@
-"""Google Cloud Translation v2 client with process-local coordination."""
+"""Local NLLB translation provider with process-local coordination."""
 
 from __future__ import annotations
 
 import asyncio
-import os
 from threading import Lock
 from typing import Any, Callable, Protocol
 
-import requests
+from ...core.config import settings
 
 
-TRANSLATION_ENDPOINT = "https://translation.googleapis.com/language/translate/v2"
-SOURCE_LANGUAGE_CODES = {"quy": "qu", "ayr": "ay"}
+DEFAULT_MODEL_ID = "facebook/nllb-200-distilled-600M"
+SOURCE_LANGUAGE_CODES = {"quy": "quy_Latn", "ayr": "ayr_Latn"}
+TARGET_LANGUAGE_CODE = "spa_Latn"
+MAX_NEW_TOKENS = 200
+NO_REPEAT_NGRAM_SIZE = 3
+REPETITION_PENALTY = 1.05
+NUM_BEAMS = 4
 
 
 class TranslationProvider(Protocol):
@@ -19,23 +23,53 @@ class TranslationProvider(Protocol):
 
     def translate(self, text: str, language_code: str) -> str:
         """Translate source text into Spanish."""
-TARGET_LANGUAGE_CODE = "es"
-REQUEST_TIMEOUT_SECONDS = 15
 
 
 class TranslationError(RuntimeError):
-    """Raised when Google Cloud Translation cannot be configured or queried."""
+    """Raised when local translation dependencies, models or inference fail."""
 
 
-class GoogleTranslator:
-    """Translate supported source languages through Google Cloud Translation v2."""
+class NLLBTranslator:
+    """Translate supported indigenous languages with a locally cached NLLB model."""
 
-    def __init__(self, api_key: str | None = None) -> None:
-        self._api_key = (api_key if api_key is not None else os.getenv("GOOGLE_TRANSLATE_API_KEY", "")).strip()
-        if not self._api_key:
+    name = "nllb-local"
+
+    def __init__(
+        self,
+        model_id: str = DEFAULT_MODEL_ID,
+        device: str = "cpu",
+        tokenizer_factory: Callable[..., Any] | None = None,
+        model_factory: Callable[..., Any] | None = None,
+    ) -> None:
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise TranslationError("Translation model ID must be a non-empty string.")
+        if not isinstance(device, str) or not device.strip():
+            raise TranslationError("Translation device must be a non-empty device name.")
+
+        try:
+            if tokenizer_factory is None or model_factory is None:
+                from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+                tokenizer_factory = tokenizer_factory or AutoTokenizer.from_pretrained
+                model_factory = model_factory or AutoModelForSeq2SeqLM.from_pretrained
+        except Exception as exc:
             raise TranslationError(
-                "Google Translation is unavailable: set GOOGLE_TRANSLATE_API_KEY in the backend environment."
-            )
+                "Local NLLB translation dependencies are unavailable. Install the optional ASR extra."
+            ) from exc
+
+        self.model_id = model_id.strip()
+        self.device = device.strip()
+        self._tokenizer = None
+        self._model = None
+        try:
+            self._tokenizer = tokenizer_factory(self.model_id)
+            self._model = model_factory(self.model_id)
+            self._model.to(self.device)
+            self._model.eval()
+        except Exception as exc:
+            raise TranslationError(
+                f"Could not load local NLLB translation model '{self.model_id}'."
+            ) from exc
 
     def translate(self, text: str, language_code: str) -> str:
         source_code = SOURCE_LANGUAGE_CODES.get(language_code)
@@ -43,63 +77,68 @@ class GoogleTranslator:
             raise TranslationError(f"Unsupported translation language '{language_code}'.")
         if not text.strip():
             return ""
+        if self._tokenizer is None or self._model is None:
+            raise TranslationError("Local NLLB translation model is not loaded.")
 
-        params = {
-            "q": text,
-            "source": source_code,
-            "target": TARGET_LANGUAGE_CODE,
-            "format": "text",
-            "key": self._api_key,
-        }
         try:
-            response = requests.post(
-                TRANSLATION_ENDPOINT,
-                params=params,
-                timeout=REQUEST_TIMEOUT_SECONDS,
+            self._tokenizer.src_lang = source_code
+            inputs = self._tokenizer(
+                text,
+                return_tensors="pt",
+                truncation=True,
+                max_length=512,
             )
-        except requests.Timeout as exc:
-            raise TranslationError("Google Translation timed out; please retry.") from exc
-        except requests.RequestException as exc:
-            raise TranslationError(f"Google Translation request failed: {exc}") from exc
+            model_inputs = {
+                key: value.to(self._model.device) for key, value in inputs.items()
+            }
+            generated = self._model.generate(
+                **model_inputs,
+                forced_bos_token_id=self._language_id(TARGET_LANGUAGE_CODE),
+                max_new_tokens=MAX_NEW_TOKENS,
+                num_beams=NUM_BEAMS,
+                no_repeat_ngram_size=NO_REPEAT_NGRAM_SIZE,
+                repetition_penalty=REPETITION_PENALTY,
+                early_stopping=True,
+            )
+            translation = self._tokenizer.batch_decode(
+                generated,
+                skip_special_tokens=True,
+            )[0]
+        except TranslationError:
+            raise
+        except Exception as exc:
+            raise TranslationError(
+                f"Local NLLB translation failed for language '{language_code}'."
+            ) from exc
+        return str(translation).strip()
 
-        if response.status_code >= 400:
-            raise TranslationError(_describe_google_error(response))
+    def _language_id(self, language_code: str) -> int:
+        language_map = getattr(self._tokenizer, "lang_code_to_id", None)
+        if isinstance(language_map, dict) and language_code in language_map:
+            return int(language_map[language_code])
 
-        try:
-            payload: Any = response.json()
-        except (ValueError, requests.exceptions.JSONDecodeError) as exc:
-            raise TranslationError("Google Translation returned malformed JSON.") from exc
+        get_lang_id = getattr(self._tokenizer, "get_lang_id", None)
+        if callable(get_lang_id):
+            return int(get_lang_id(language_code))
 
-        try:
-            translation = payload["data"]["translations"][0]["translatedText"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise TranslationError("Google Translation returned an unexpected response.") from exc
-        if not isinstance(translation, str):
-            raise TranslationError("Google Translation returned a non-text translation.")
-        return translation.strip()
+        token_id = self._tokenizer.convert_tokens_to_ids(language_code)
+        if not isinstance(token_id, int) or token_id < 0:
+            raise TranslationError(f"Could not resolve NLLB language code '{language_code}'.")
+        return token_id
 
 
-def _describe_google_error(response: requests.Response) -> str:
-    detail = ""
-    try:
-        payload: Any = response.json()
-        error = payload.get("error", {}) if isinstance(payload, dict) else {}
-        if isinstance(error, dict) and isinstance(error.get("message"), str):
-            detail = error["message"].strip()
-    except (ValueError, requests.exceptions.JSONDecodeError):
-        pass
-    suffix = f": {detail}" if detail else ""
-    if response.status_code in {403, 429}:
-        return f"Google Translation quota or authorization failed (HTTP {response.status_code}){suffix}"
-    return f"Google Translation request failed (HTTP {response.status_code}){suffix}"
+LocalNLLBTranslator = NLLBTranslator
 
 
 class TranslationCoordinator:
-    """Create one translator and serialize translation requests per process."""
+    """Create one local translator and serialize model inference per process."""
 
-    def __init__(self, translator_factory: Callable[[], TranslationProvider] | None = None) -> None:
+    def __init__(
+        self,
+        translator_factory: Callable[[], TranslationProvider] | None = None,
+    ) -> None:
         self._translator_factory = translator_factory or default_translator_factory
-        self._translator: GoogleTranslator | None = None
+        self._translator: TranslationProvider | None = None
         self._lock = Lock()
 
     async def translate(self, text: str, language_code: str) -> str:
@@ -112,5 +151,8 @@ class TranslationCoordinator:
             return self._translator.translate(text, language_code)
 
 
-def default_translator_factory() -> GoogleTranslator:
-    return GoogleTranslator()
+def default_translator_factory() -> NLLBTranslator:
+    return NLLBTranslator(
+        model_id=settings.translation_model_id,
+        device=settings.translation_device,
+    )

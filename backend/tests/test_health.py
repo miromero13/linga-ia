@@ -218,7 +218,7 @@ def test_transcribe_reports_translation_failure(
 ) -> None:
     class BrokenTranslator:
         async def translate(self, text: str, language_code: str) -> str:
-            raise RuntimeError("Google Translation is unavailable: set GOOGLE_TRANSLATE_API_KEY")
+            raise RuntimeError("Local NLLB translation model is unavailable")
 
     monkeypatch.setattr(transport_module, "translator", BrokenTranslator())
     response = client.post(
@@ -228,7 +228,7 @@ def test_transcribe_reports_translation_failure(
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Google Translation is unavailable: set GOOGLE_TRANSLATE_API_KEY"}
+    assert response.json() == {"detail": "Local NLLB translation model is unavailable"}
 
 
 def test_transcribe_rejects_incomplete_pcm() -> None:

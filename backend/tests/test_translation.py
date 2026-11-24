@@ -1,47 +1,95 @@
+import asyncio
+
 import pytest
-import requests
 
-from app.ai.translation import GoogleTranslator, TranslationCoordinator, TranslationError
-
-
-def test_google_translation_maps_language_codes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_TRANSLATE_API_KEY", "test-key")
-    response = type("Response", (), {"status_code": 200, "json": lambda self: {"data": {"translations": [{"translatedText": "hola"}]}}})()
-    calls: list[dict[str, object]] = []
-    monkeypatch.setattr(requests, "post", lambda url, **kwargs: calls.append(kwargs) or response)
-
-    assert GoogleTranslator().translate("rimay", "quy") == "hola"
-    assert calls[0]["params"] == {"q": "rimay", "source": "qu", "target": "es", "format": "text", "key": "test-key"}
+from app.ai.translation import NLLBTranslator, TranslationCoordinator, TranslationError
 
 
-def test_google_translation_succeeds_through_coordinator(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_TRANSLATE_API_KEY", "test-key")
-    response = type("Response", (), {"status_code": 200, "json": lambda self: {"data": {"translations": [{"translatedText": "hola"}]}}})()
-    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: response)
-
-    assert __import__("asyncio").run(TranslationCoordinator().translate("rimay", "ayr")) == "hola"
+class FakeTensor:
+    def to(self, device: str) -> "FakeTensor":
+        return self
 
 
-def test_google_translation_requires_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GOOGLE_TRANSLATE_API_KEY", raising=False)
+class FakeTokenizer:
+    def __init__(self) -> None:
+        self.src_lang: str | None = None
+        self.calls: list[dict[str, object]] = []
 
-    with pytest.raises(TranslationError, match="GOOGLE_TRANSLATE_API_KEY"):
-        GoogleTranslator()
+    def __call__(self, text: str, **kwargs: object) -> dict[str, FakeTensor]:
+        self.calls.append({"text": text, **kwargs})
+        return {"input_ids": FakeTensor()}
+
+    def convert_tokens_to_ids(self, token: str) -> int:
+        return {"spa_Latn": 77}[token]
+
+    def batch_decode(self, generated: object, **kwargs: object) -> list[str]:
+        return [" hola desde nllb "]
 
 
-def test_google_translation_reports_google_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_TRANSLATE_API_KEY", "test-key")
-    response = type("Response", (), {"status_code": 429, "json": lambda self: {"error": {"message": "Quota exceeded"}}})()
-    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: response)
+class FakeModel:
+    device = "cpu"
 
-    with pytest.raises(TranslationError, match="quota|Quota exceeded"):
-        GoogleTranslator().translate("rimay", "quy")
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+        self.eval_called = False
+
+    def to(self, device: str) -> "FakeModel":
+        self.device = device
+        return self
+
+    def eval(self) -> None:
+        self.eval_called = True
+
+    def generate(self, **kwargs: object) -> list[str]:
+        self.calls.append(kwargs)
+        return ["generated"]
 
 
-def test_google_translation_rejects_malformed_response(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GOOGLE_TRANSLATE_API_KEY", "test-key")
-    response = type("Response", (), {"status_code": 200, "json": lambda self: {"data": {}}})()
-    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: response)
+def make_translator() -> tuple[NLLBTranslator, FakeTokenizer, FakeModel]:
+    tokenizer = FakeTokenizer()
+    model = FakeModel()
+    translator = object.__new__(NLLBTranslator)
+    translator.model_id = "facebook/nllb-200-distilled-600M"
+    translator.device = "cpu"
+    translator._tokenizer = tokenizer
+    translator._model = model
+    return translator, tokenizer, model
 
-    with pytest.raises(TranslationError, match="unexpected response"):
-        GoogleTranslator().translate("rimay", "quy")
+
+def test_nllb_translation_uses_indigenous_and_spanish_language_codes() -> None:
+    translator, tokenizer, model = make_translator()
+
+    result = translator.translate("rimaykullayki", "quy")
+
+    assert result == "hola desde nllb"
+    assert tokenizer.src_lang == "quy_Latn"
+    assert tokenizer.calls[0]["text"] == "rimaykullayki"
+    assert model.calls[0]["forced_bos_token_id"] == 77
+    assert model.calls[0]["no_repeat_ngram_size"] == 3
+    assert model.calls[0]["repetition_penalty"] == 1.05
+
+
+def test_nllb_translation_rejects_unsupported_language() -> None:
+    translator, _, _ = make_translator()
+
+    with pytest.raises(TranslationError, match="Unsupported translation language"):
+        translator.translate("texto", "grn")
+
+
+def test_nllb_translation_dependencies_are_lazy_and_actionable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(__import__("sys").modules, "transformers", None)
+
+    with pytest.raises(TranslationError, match="Local NLLB translation dependencies are unavailable"):
+        NLLBTranslator()
+
+
+def test_translation_coordinator_uses_injected_local_provider() -> None:
+    translator, _, _ = make_translator()
+
+    result = asyncio.run(
+        TranslationCoordinator(translator_factory=lambda: translator).translate(
+            "rimaykullayki", "ayr"
+        )
+    )
+
+    assert result == "hola desde nllb"
