@@ -1,5 +1,9 @@
 import type { PcmCapture } from './types'
-import { PCM_CHANNELS, PCM_SAMPLE_RATE_HZ } from './types'
+import {
+  PCM_CHANNELS,
+  PCM_SAMPLE_RATE_HZ,
+  STREAM_CHUNK_SAMPLES,
+} from './types'
 
 export function pcmToBytes(samples: number[]): Uint8Array {
   const bytes = new Uint8Array(samples.length * 2)
@@ -31,7 +35,10 @@ export function describeCaptureError(error: unknown): string {
   }
 }
 
-export function createPcmCapture(stream: MediaStream): PcmCapture {
+export function createPcmCapture(
+  stream: MediaStream,
+  onPcmChunk?: (pcm: Uint8Array) => void,
+): PcmCapture {
   const AudioContextConstructor =
     window.AudioContext ??
     (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -53,8 +60,10 @@ export function createPcmCapture(stream: MediaStream): PcmCapture {
     processor,
     inputSamples: [],
     pcmSamples: [],
+    pendingSamples: [],
     resamplePosition: 0,
     resampleRatio: audioContext.sampleRate / PCM_SAMPLE_RATE_HZ,
+    onPcmChunk,
   }
   processor.onaudioprocess = (event) => {
     event.outputBuffer.getChannelData(0).fill(0)
@@ -62,10 +71,11 @@ export function createPcmCapture(stream: MediaStream): PcmCapture {
     while (capture.resamplePosition + 1 < capture.inputSamples.length) {
       const index = Math.floor(capture.resamplePosition)
       const fraction = capture.resamplePosition - index
-      capture.pcmSamples.push(
+      const sample =
         capture.inputSamples[index] +
-          (capture.inputSamples[index + 1] - capture.inputSamples[index]) * fraction,
-      )
+        (capture.inputSamples[index + 1] - capture.inputSamples[index]) * fraction
+      capture.pcmSamples.push(sample)
+      capture.pendingSamples.push(sample)
       capture.resamplePosition += capture.resampleRatio
       const consumed = Math.floor(capture.resamplePosition)
       if (consumed > 0) {
@@ -73,9 +83,24 @@ export function createPcmCapture(stream: MediaStream): PcmCapture {
         capture.resamplePosition -= consumed
       }
     }
+    emitReadyChunks(capture)
   }
   void audioContext.resume()
   return capture
+}
+
+function emitReadyChunks(capture: PcmCapture): void {
+  if (!capture.onPcmChunk) return
+  while (capture.pendingSamples.length >= STREAM_CHUNK_SAMPLES) {
+    const samples = capture.pendingSamples.splice(0, STREAM_CHUNK_SAMPLES)
+    capture.onPcmChunk(pcmToBytes(samples))
+  }
+}
+
+export function flushPcmCapture(capture: PcmCapture | null): void {
+  if (!capture?.onPcmChunk || capture.pendingSamples.length === 0) return
+  const samples = capture.pendingSamples.splice(0)
+  capture.onPcmChunk(pcmToBytes(samples))
 }
 
 export function releasePcmCapture(capture: PcmCapture | null): void {

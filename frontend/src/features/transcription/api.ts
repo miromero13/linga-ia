@@ -1,7 +1,110 @@
 import { environment } from '@/environment'
+import { createAuthenticatedWebSocket } from '@/lib/websocket-client'
 import type { SourceLanguage } from './types'
+import { PCM_CHANNELS, PCM_SAMPLE_RATE_HZ, STREAM_TIMESLICE_MS } from './types'
 
-export type TranscriptionResult = { sourceText: string }
+export type TranscriptionResult = {
+  sourceText: string
+  translation: string | null
+}
+
+export type TranscriptionEvent = {
+  type: string
+  [key: string]: unknown
+}
+
+type TranscriptionStreamHandlers = {
+  onEvent: (event: TranscriptionEvent) => void
+  onError?: (message: string) => void
+}
+
+export type TranscriptionStream = {
+  ready: Promise<void>
+  sendAudio: (pcm: Uint8Array) => void
+  stop: () => void
+  close: () => void
+}
+
+export function createTranscriptionStream(
+  language: SourceLanguage,
+  handlers: TranscriptionStreamHandlers,
+): TranscriptionStream {
+  const socket = createAuthenticatedWebSocket('/ws')
+  let stopRequested = false
+  let errorReported = false
+  let readyResolve: (() => void) | null = null
+  let readyReject: ((reason: Error) => void) | null = null
+  const ready = new Promise<void>((resolve, reject) => {
+    readyResolve = resolve
+    readyReject = reject
+  })
+
+  const reportError = (message: string) => {
+    if (errorReported) return
+    errorReported = true
+    readyReject?.(new Error(message))
+    handlers.onError?.(message)
+  }
+
+  socket.onopen = () => {
+    socket.send(
+      JSON.stringify({
+        type: 'audio_start',
+        encoding: 'pcm_s16le',
+        sample_rate_hz: PCM_SAMPLE_RATE_HZ,
+        channels: PCM_CHANNELS,
+        language_code: language,
+        timeslice_ms: STREAM_TIMESLICE_MS,
+      }),
+    )
+  }
+  socket.onmessage = (message) => {
+    let event: TranscriptionEvent
+    try {
+      event = JSON.parse(message.data) as TranscriptionEvent
+    } catch {
+      reportError('El servicio de transcripción devolvió una respuesta inválida.')
+      return
+    }
+    handlers.onEvent(event)
+    if (event.type === 'audio_ready') {
+      readyResolve?.()
+      readyResolve = null
+      readyReject = null
+    }
+    if (event.type === 'error' || event.type === 'asr_error') {
+      const messageText = typeof event.message === 'string'
+        ? event.message
+        : 'El servicio de transcripción no pudo procesar el audio.'
+      reportError(messageText)
+    }
+  }
+  socket.onerror = () => {
+    reportError('No se pudo conectar con el servicio de transcripción.')
+  }
+  socket.onclose = () => {
+    if (!stopRequested) {
+      reportError('La conexión con el servicio de transcripción se cerró inesperadamente.')
+    }
+  }
+
+  return {
+    ready,
+    sendAudio: (pcm) => {
+      if (socket.readyState !== WebSocket.OPEN) return
+      socket.send(pcm.slice().buffer)
+    },
+    stop: () => {
+      if (socket.readyState !== WebSocket.OPEN || stopRequested) return
+      stopRequested = true
+      socket.send(JSON.stringify({ type: 'audio_stop' }))
+    },
+    close: () => {
+      stopRequested = true
+      socket.close()
+    },
+  }
+}
 
 export async function transcribePcm(
   pcm: Uint8Array,
@@ -28,5 +131,8 @@ export async function transcribePcm(
   if (typeof payload.source_text !== 'string') {
     throw new Error('El backend no devolvió una respuesta de transcripción válida.')
   }
-  return { sourceText: payload.source_text }
+  return {
+    sourceText: payload.source_text,
+    translation: typeof payload.translation === 'string' ? payload.translation : null,
+  }
 }
