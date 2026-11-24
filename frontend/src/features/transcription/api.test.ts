@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { apiRequest } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
-import { createTranscriptionStream } from './api'
+import { createTranscriptionStream, translateText } from './api'
+
+vi.mock('@/lib/api-client', () => ({ apiRequest: vi.fn() }))
 
 class FakeWebSocket {
   static readonly CONNECTING = 0
@@ -43,6 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   FakeWebSocket.instances = []
   useAuthStore.getState().clearSession()
+  vi.resetAllMocks()
 })
 
 describe('transcription stream', () => {
@@ -71,6 +75,32 @@ describe('transcription stream', () => {
 
     stream.stop()
     expect(JSON.parse(socket.sent[2] as string)).toEqual({ type: 'audio_stop' })
+  })
+
+  it('posts source text and returns the Spanish translation', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({
+      source_language: 'quy',
+      source_text: 'rimaykullayki',
+      translated_text: 'hola',
+      target_language: 'es',
+      model_metadata: { provider: 'google' },
+    })
+
+    await expect(translateText('rimaykullayki', 'quy', { provider: 'google' })).resolves.toEqual({
+      sourceLanguage: 'quy',
+      sourceText: 'rimaykullayki',
+      translatedText: 'hola',
+      targetLanguage: 'es',
+      modelMetadata: { provider: 'google' },
+    })
+    expect(apiRequest).toHaveBeenCalledWith('/translations', {
+      method: 'POST',
+      body: JSON.stringify({
+        source_language: 'quy',
+        source_text: 'rimaykullayki',
+        model_metadata: { provider: 'google' },
+      }),
+    })
   })
 
   it('reports socket failures through the stable error callback', () => {

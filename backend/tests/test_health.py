@@ -152,6 +152,48 @@ def test_language_capabilities_require_permission_and_expose_readiness() -> None
     ]
 
 
+def test_translation_endpoint_returns_source_and_spanish_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_translator = FakeTranslator("hola en español")
+    monkeypatch.setattr(transport_module, "translator", fake_translator)
+    response = client.post(
+        "/translations",
+        json={
+            "source_language": "quy",
+            "source_text": "rimaykullayki",
+            "model_metadata": {"model_version": "test-model"},
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "source_language": "quy",
+        "source_text": "rimaykullayki",
+        "translated_text": "hola en español",
+        "target_language": "es",
+        "model_metadata": {"model_version": "test-model"},
+    }
+    assert fake_translator.calls == [("rimaykullayki", "quy")]
+
+
+def test_translation_endpoint_normalizes_provider_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class BrokenTranslator:
+        async def translate(self, text: str, language_code: str) -> str:
+            raise RuntimeError("provider secret should not leak")
+
+    monkeypatch.setattr(transport_module, "translator", BrokenTranslator())
+    response = client.post(
+        "/translations",
+        json={"source_language": "ayr", "source_text": "suma"},
+    )
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Translation service is unavailable."}
+
+
 def test_transcribe_returns_mms_text_and_translation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1,4 +1,5 @@
 import { environment } from '@/environment'
+import { apiRequest } from '@/lib/api-client'
 import { createAuthenticatedWebSocket } from '@/lib/websocket-client'
 import type { SourceLanguage } from './types'
 import { PCM_CHANNELS, PCM_SAMPLE_RATE_HZ, STREAM_TIMESLICE_MS } from './types'
@@ -6,6 +7,14 @@ import { PCM_CHANNELS, PCM_SAMPLE_RATE_HZ, STREAM_TIMESLICE_MS } from './types'
 export type TranscriptionResult = {
   sourceText: string
   translation: string | null
+}
+
+export type TranslationResult = {
+  sourceLanguage: string
+  sourceText: string
+  translatedText: string
+  targetLanguage: string
+  modelMetadata: Record<string, unknown>
 }
 
 export type TranscriptionEvent = {
@@ -103,6 +112,34 @@ export function createTranscriptionStream(
       stopRequested = true
       socket.close()
     },
+  }
+}
+
+export async function translateText(
+  sourceText: string,
+  sourceLanguage: SourceLanguage,
+  modelMetadata: Record<string, unknown> = {},
+): Promise<TranslationResult> {
+  const payload = await apiRequest<{
+    source_language: string
+    source_text: string
+    translated_text: string
+    target_language: string
+    model_metadata: Record<string, unknown>
+  }>('/translations', {
+    method: 'POST',
+    body: JSON.stringify({
+      source_language: sourceLanguage,
+      source_text: sourceText,
+      model_metadata: modelMetadata,
+    }),
+  })
+  return {
+    sourceLanguage: payload.source_language,
+    sourceText: payload.source_text,
+    translatedText: payload.translated_text,
+    targetLanguage: payload.target_language,
+    modelMetadata: payload.model_metadata,
   }
 }
 

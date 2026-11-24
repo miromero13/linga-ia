@@ -5,13 +5,20 @@ from __future__ import annotations
 import asyncio
 import os
 from threading import Lock
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 import requests
 
 
 TRANSLATION_ENDPOINT = "https://translation.googleapis.com/language/translate/v2"
 SOURCE_LANGUAGE_CODES = {"quy": "qu", "ayr": "ay"}
+
+
+class TranslationProvider(Protocol):
+    """Provider interface consumed by the translation coordinator."""
+
+    def translate(self, text: str, language_code: str) -> str:
+        """Translate source text into Spanish."""
 TARGET_LANGUAGE_CODE = "es"
 REQUEST_TIMEOUT_SECONDS = 15
 
@@ -90,7 +97,7 @@ def _describe_google_error(response: requests.Response) -> str:
 class TranslationCoordinator:
     """Create one translator and serialize translation requests per process."""
 
-    def __init__(self, translator_factory: Callable[[], GoogleTranslator] | None = None) -> None:
+    def __init__(self, translator_factory: Callable[[], TranslationProvider] | None = None) -> None:
         self._translator_factory = translator_factory or default_translator_factory
         self._translator: GoogleTranslator | None = None
         self._lock = Lock()

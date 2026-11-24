@@ -9,6 +9,7 @@ import {
 } from '@/features/transcription/audio'
 import {
   createTranscriptionStream,
+  translateText,
   type TranscriptionEvent,
   type TranscriptionStream,
 } from '@/features/transcription/api'
@@ -29,11 +30,13 @@ function App() {
     status,
     sourceLanguage,
     sourceText,
+    translatedText,
     error,
     message,
     setStatus,
     setSourceLanguage,
     setSourceText,
+    setTranslatedText,
     setError,
     setMessage,
   } = useRecordingStore()
@@ -45,6 +48,32 @@ function App() {
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
     mediaStreamRef.current = null
     return capture
+  }
+
+  const requestTranslation = (text: string, language: SourceLanguage, request: number) => {
+    if (!text.trim()) {
+      setStatus('success')
+      setMessage('No se recibió texto para traducir.')
+      return
+    }
+    setStatus('processing')
+    setMessage('Traduciendo al español…')
+    void translateText(text, language, { workflow: 'live-asr' })
+      .then((result) => {
+        if (requestRef.current !== request) return
+        setTranslatedText(result.translatedText)
+        setStatus('success')
+        setMessage('Transcripción y traducción completadas.')
+      })
+      .catch((translationError: unknown) => {
+        if (requestRef.current !== request) return
+        setStatus('error')
+        setError(
+          translationError instanceof Error
+            ? `No se pudo traducir el texto: ${translationError.message}`
+            : 'No se pudo traducir el texto.',
+        )
+      })
   }
 
   const handleStreamEvent = (event: TranscriptionEvent, request: number) => {
@@ -60,15 +89,19 @@ function App() {
       return
     }
     if (event.type === 'transcript' && typeof event.text === 'string') {
-      setSourceText((current) => current ? `${current} ${event.text}` : event.text as string)
+      const text = event.text
+      setSourceText((current) => current ? `${current} ${text}` : text)
       setMessage('Transcripción recibida.')
       return
     }
     if (event.type === 'audio_stopped') {
       streamRef.current?.close()
       streamRef.current = null
-      setStatus('success')
-      setMessage('Transcripción completada.')
+      requestTranslation(
+        useRecordingStore.getState().sourceText,
+        sourceLanguage,
+        request,
+      )
       return
     }
     if (event.type === 'error' || event.type === 'asr_error') {
@@ -109,6 +142,7 @@ function App() {
     setError(null)
     setMessage(null)
     setSourceText('')
+    setTranslatedText('')
 
     let mediaStream: MediaStream
     try {
@@ -240,6 +274,12 @@ function App() {
             <span className="field-label">Original</span>
             <p className={sourceText ? 'transcript-text' : 'transcript-text transcript-placeholder'}>
               {sourceText || 'El texto original aparecerá mientras se procesa la grabación.'}
+            </p>
+          </div>
+          <div className="transcript-box">
+            <span className="field-label">Traducción al español</span>
+            <p className={translatedText ? 'transcript-text' : 'transcript-text transcript-placeholder'}>
+              {translatedText || 'La traducción aparecerá cuando termine la transcripción.'}
             </p>
           </div>
         </div>
