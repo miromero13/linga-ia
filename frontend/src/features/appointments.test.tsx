@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { apiRequest } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
 import { AppointmentsPage } from './appointments/pages'
@@ -15,22 +15,49 @@ describe('internal appointment management', () => {
     user(['appointments:read', 'appointments:write'])
     vi.mocked(apiRequest).mockImplementation(async (path, init) => {
       if (path === '/appointments' && init?.method === 'POST') return { ...appointment, id: 8 } as never
-      if (path === '/appointments/7') return { ...appointment, starts_at: '2025-02-02T12:00:00Z' } as never
+      if (path === '/appointments/7') return { ...appointment, starts_at: '2025-02-01T13:00:00Z' } as never
       if (path === '/appointments/7/cancel') return { ...appointment, status: 'cancelled' } as never
       if (path === '/appointments') return [appointment] as never
       if (path === '/patients') return { items: [{ id: 2, first_name: 'Ana', last_name: 'Patient' }] } as never
       if (path === '/staff') return { items: [{ id: 3, display_name: 'Dr One' }] } as never
       return [] as never
     })
-    vi.spyOn(window, 'prompt').mockReturnValue('2025-02-02T12:00')
     render(<AppointmentsPage />)
-    expect(await screen.findByText('Control · scheduled')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Fecha y hora'), { target: { value: '2025-02-03T12:00' } }); fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Control' } }); fireEvent.click(screen.getByRole('button', { name: 'Programar cita' }))
-    expect(await screen.findByText('Control · scheduled')).toBeInTheDocument()
+    expect(await screen.findByText('Control · Pendiente de signos vitales')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Programar cita' }))
+    const createDialog = screen.getByRole('dialog')
+    fireEvent.change(within(createDialog).getByLabelText('Motivo'), { target: { value: 'Control' } })
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'Programar cita' }))
+    expect(await screen.findByText('Control · Pendiente de signos vitales')).toBeInTheDocument()
     expect(apiRequest).toHaveBeenCalledWith('/appointments', expect.objectContaining({ method: 'POST', body: expect.stringContaining('"patient_id":2') }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reprogramar' })[0]); expect(apiRequest).toHaveBeenCalledWith('/appointments/7', expect.objectContaining({ method: 'PATCH' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar cita' })[0]); expect(apiRequest).toHaveBeenCalledWith('/appointments/7/cancel', { method: 'POST' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reprogramar' })[0])
+    const rescheduleDialog = screen.getByRole('dialog')
+    fireEvent.change(within(rescheduleDialog).getByLabelText('Motivo de reprogramación'), { target: { value: 'Cambio solicitado' } })
+    fireEvent.click(within(rescheduleDialog).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/appointments/7', expect.objectContaining({ method: 'PATCH' })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar cita' })[1])
+    expect(screen.getByRole('dialog', { name: 'Confirmar cancelación' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }))
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/appointments/7/cancel', { method: 'POST' }))
+  })
+  it('shows a read-only day/week agenda to clinical staff', async () => {
+    useAuthStore.setState({ status: 'authenticated', user: { id: 2, email: 'doctor@example.test', display_name: 'Doctor', status: 'active', roles: ['Physician'], permissions: ['appointments:read', 'patients:read', 'staff:read'] } })
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/appointments') return [appointment] as never
+      if (path === '/patients') return { items: [{ id: 2, first_name: 'Ana', last_name: 'Patient' }] } as never
+      if (path === '/staff') return { items: [{ id: 3, full_name: 'Dr One' }] } as never
+      return [] as never
+    })
+    render(<AppointmentsPage />)
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Citas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Programar cita' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reprogramar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar cita' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }))
+    expect(await screen.findByText(/Semana del/)).toBeInTheDocument()
   })
   it('denies users without appointment permission', () => { user(['patients:read']); render(<AppointmentsPage />); expect(screen.getByText('Acceso denegado')).toBeInTheDocument(); expect(apiRequest).not.toHaveBeenCalled() })
-  it('surfaces scheduling conflicts and API errors', async () => { user(['appointments:read', 'appointments:write']); vi.mocked(apiRequest).mockImplementation(async (path, init) => { if (path === '/appointments' && init?.method === 'POST') throw new Error('The physician already has an appointment at this time.'); if (path === '/appointments') return [] as never; if (path === '/patients') return { items: [{ id: 2, first_name: 'Ana', last_name: 'Patient' }] } as never; if (path === '/staff') return { items: [{ id: 3, display_name: 'Dr One' }] } as never; return [] as never }); render(<AppointmentsPage />); await screen.findByLabelText('Fecha y hora'); fireEvent.change(screen.getByLabelText('Fecha y hora'), { target: { value: '2025-02-03T12:00' } }); fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Control' } }); fireEvent.click(screen.getByRole('button', { name: 'Programar cita' })); expect(await screen.findByRole('alert')).toHaveTextContent('The physician already has an appointment at this time.') })
+  it('surfaces scheduling conflicts and API errors', async () => { user(['appointments:read', 'appointments:write']); vi.mocked(apiRequest).mockImplementation(async (path, init) => { if (path === '/appointments' && init?.method === 'POST') throw new Error('The physician already has an appointment at this time.'); if (path === '/appointments') return [] as never; if (path === '/patients') return { items: [{ id: 2, first_name: 'Ana', last_name: 'Patient' }] } as never; if (path === '/staff') return { items: [{ id: 3, display_name: 'Dr One' }] } as never; return [] as never }); render(<AppointmentsPage />); await screen.findByRole('button', { name: 'Programar cita' }); fireEvent.click(screen.getByRole('button', { name: 'Programar cita' })); const dialog = screen.getByRole('dialog'); fireEvent.change(within(dialog).getByLabelText('Motivo'), { target: { value: 'Control' } }); fireEvent.click(within(dialog).getByRole('button', { name: 'Programar cita' })); expect(await within(dialog).findByRole('alert')).toHaveTextContent('The physician already has an appointment at this time.') })
 })
