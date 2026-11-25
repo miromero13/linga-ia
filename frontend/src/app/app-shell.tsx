@@ -6,6 +6,10 @@ const navigation = [
   { href: '/admin/users', label: 'Usuarios', permission: 'users:read' },
   { href: '/staff', label: 'Personal', permission: 'staff:read' },
   { href: '/patients', label: 'Pacientes', permission: 'patients:read' },
+  { href: '/consultations', label: 'Consultas', permission: 'consultations:read' },
+  { href: '/appointments', label: 'Citas', permission: 'appointments:read' },
+  { href: '/reports', label: 'Reportes', permission: 'reports:read' },
+  { href: '/audit', label: 'Auditoría', permission: 'audit:read' },
 ]
 
 export function AppShell() {
