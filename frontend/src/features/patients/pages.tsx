@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { HeartPulse, Plus } from 'lucide-react'
+import { Eye, Plus } from 'lucide-react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DatePickerField } from '@/components/ui/date-picker-field'
 import { apiRequest } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
-import { VitalSignDialog } from '@/features/vitals/vital-sign-dialog'
 
 type Patient = { id: number; identity_type: string; identity_number: string; first_name: string; last_name: string; birth_date: string; sex: string; phone: string | null; origin: string; maternal_language: string; background: string | null; status: string }
 type PatientList = { items: Patient[]; total: number }
@@ -22,8 +22,7 @@ export function PatientsPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
-  const [vitalsPatient, setVitalsPatient] = useState<Patient | null>(null)
-  const canRecordVitals = useAuthStore((state) => state.user?.permissions.includes('vitals:write') ?? false)
+  const canViewPatientDetails = useAuthStore((state) => state.user?.permissions.includes('patients:details') ?? false)
 
   async function loadPatients(term = search) {
     setLoading(true); setError(null)
@@ -47,8 +46,8 @@ export function PatientsPage() {
   }
   const set = (key: keyof typeof emptyPatient) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
-  return <main className="mx-auto max-w-6xl space-y-8 px-6 py-10 text-foreground">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">Registros clínicos</p><h1 className="mt-1 text-xl font-semibold tracking-tight">Pacientes</h1><p className="mt-1 text-muted-foreground">Buscá por identidad y lengua, o registrá un paciente.</p></div><Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Crear paciente</Button></header>
+  return <main className="mx-2 w-auto space-y-6 px-6 py-10 text-foreground">
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="mt-1 text-xl font-semibold tracking-tight">Pacientes</h1><p className="mt-1 text-muted-foreground">Buscá por identidad y lengua, o registrá un paciente.</p></div><Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Crear paciente</Button></header>
     {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -64,8 +63,7 @@ export function PatientsPage() {
       </DialogContent>
     </Dialog>
     <section className={`${cardClass} space-y-4`}><div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-base font-semibold">Directorio de pacientes</h2><p className="mt-1 text-sm text-muted-foreground">Consultá los pacientes registrados.</p></div><form className="flex w-full gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); void loadPatients() }}><input aria-label="Buscar pacientes" className={searchInputClass} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nombre o número de documento"/><Button className="h-9 px-3" type="submit">Buscar</Button></form></div>
-      {loading ? <p className="text-muted-foreground">Cargando pacientes…</p> : patients.length ? <ul className="divide-y divide-border">{patients.map((patient) => <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={patient.id}><div><strong>{patient.first_name} {patient.last_name}</strong><span className="ml-3 text-muted-foreground">{patient.identity_type}: {patient.identity_number} · {patient.maternal_language}</span></div>{canRecordVitals && <Button className="w-full sm:w-auto" variant="outline" size="sm" type="button" onClick={() => setVitalsPatient(patient)}><HeartPulse className="size-4" aria-hidden="true" />Agregar signos vitales</Button>}</li>)}</ul> : <p className="text-muted-foreground">No se encontraron pacientes.</p>}
+      {loading ? <p className="text-muted-foreground">Cargando pacientes…</p> : patients.length ? <ul className="divide-y divide-border">{patients.map((patient) => <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={patient.id}><div><strong>{patient.first_name} {patient.last_name}</strong><span className="ml-3 text-muted-foreground">{patient.identity_type}: {patient.identity_number} · {patient.maternal_language}</span></div>{canViewPatientDetails && <Button className="w-full sm:w-auto" variant="outline" size="sm" render={<Link to={`/patients/${patient.id}`} />}><Eye className="size-4" aria-hidden="true" />Ver datos</Button>}</li>)}</ul> : <p className="text-muted-foreground">No se encontraron pacientes.</p>}
     </section>
-    {vitalsPatient && <VitalSignDialog open={vitalsPatient !== null} onOpenChange={(open) => { if (!open) setVitalsPatient(null) }} patientId={vitalsPatient.id} patientName={`${vitalsPatient.first_name} ${vitalsPatient.last_name}`} />}
   </main>
 }

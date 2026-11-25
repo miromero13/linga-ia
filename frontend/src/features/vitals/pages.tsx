@@ -26,7 +26,7 @@ export function VitalsPage() {
     try { const created = await apiRequest<Vital>(`/patients/${patientId}/vitals`, { method: 'POST', body: JSON.stringify(payload) }); setVitals((current) => [created, ...current]); setForm(blank); setCreateOpen(false) }
     catch (err) { setError(err instanceof Error ? err.message : 'No se pudieron registrar los signos vitales.') }
   }
-  return <main className="mx-auto max-w-6xl space-y-8 px-6 py-10 text-foreground"><header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">Registros clínicos</p><h1 className="mt-1 text-xl font-semibold tracking-tight">Signos vitales</h1><p className="mt-1 text-muted-foreground">Revisá y registrá las mediciones de un paciente.</p></div><Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Registrar signos vitales</Button></header>
+  return <main className="mx-2 w-auto space-y-6 px-6 py-10 text-foreground"><header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="mt-1 text-xl font-semibold tracking-tight">Signos vitales</h1><p className="mt-1 text-muted-foreground">Revisá y registrá las mediciones de un paciente.</p></div><Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Registrar signos vitales</Button></header>
     {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">

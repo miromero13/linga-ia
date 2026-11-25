@@ -33,7 +33,6 @@ export function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-background px-6 text-foreground">
       <form onSubmit={handleSubmit} className="w-full max-w-md space-y-6 rounded-xl border border-border bg-card p-8 shadow-sm">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">LingaIA</p>
           <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground">Iniciar sesión</h1>
           <p className="mt-2 text-sm text-muted-foreground">Usá tu cuenta asignada para continuar.</p>
         </div>
@@ -70,8 +69,7 @@ export function LoginPage() {
 
 export function FeaturePage({ title, description }: { title: string; description: string }) {
   return (
-    <section className="mx-auto max-w-6xl px-6 py-10">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">Operación clínica</p>
+    <section className="mx-2 w-auto px-6 py-10">
       <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground">{title}</h1>
       <p className="mt-3 max-w-2xl text-muted-foreground">{description}</p>
     </section>

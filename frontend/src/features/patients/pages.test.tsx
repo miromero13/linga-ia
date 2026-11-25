@@ -4,6 +4,7 @@ import { apiRequest } from '@/lib/api-client'
 import { PatientsPage } from './pages'
 
 vi.mock('@/lib/api-client', () => ({ apiRequest: vi.fn() }))
+vi.mock('react-router-dom', () => ({ Link: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a> }))
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 describe('patient registration', () => {

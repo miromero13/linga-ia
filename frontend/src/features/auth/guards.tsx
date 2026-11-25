@@ -30,16 +30,17 @@ export function ProtectedRoute() {
   return <Outlet />
 }
 
-export function PermissionRoute({ permission }: { permission: string }) {
-  const permissions = useAuthStore((state) => state.user?.permissions ?? [])
-  return permissions.includes(permission) ? <Outlet /> : <AccessDenied />
+export function PermissionRoute({ permission, deniedRoles = [] }: { permission: string; deniedRoles?: string[] }) {
+  const user = useAuthStore((state) => state.user)
+  const permissions = user?.permissions ?? []
+  const roleDenied = user?.roles.some((role) => deniedRoles.includes(role)) ?? false
+  return permissions.includes(permission) && !roleDenied ? <Outlet /> : <AccessDenied />
 }
 
 export function AccessDenied() {
   return (
     <main className="min-h-screen bg-background px-6 py-16 text-foreground">
       <div className="mx-auto max-w-xl rounded-xl border border-destructive/30 bg-card p-8 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-destructive">403</p>
         <h1 className="mt-3 text-xl font-semibold tracking-tight">Acceso denegado</h1>
         <p className="mt-3 text-muted-foreground">Tu cuenta no tiene permiso para ver esta sección.</p>
       </div>

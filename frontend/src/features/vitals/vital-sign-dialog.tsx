@@ -23,6 +23,8 @@ type VitalSignDialogProps = {
   onOpenChange: (open: boolean) => void
   patientId: number
   patientName: string
+  appointmentId?: number
+  onSaved?: () => void
 }
 
 const createEmptyForm = () => ({
@@ -38,7 +40,7 @@ const createEmptyForm = () => ({
 
 const inputClass = 'mt-1 h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50'
 
-export function VitalSignDialog({ open, onOpenChange, patientId, patientName }: VitalSignDialogProps) {
+export function VitalSignDialog({ open, onOpenChange, patientId, patientName, appointmentId, onSaved }: VitalSignDialogProps) {
   const [form, setForm] = useState(createEmptyForm)
   const [error, setError] = useState<string | null>(null)
 
@@ -65,6 +67,7 @@ export function VitalSignDialog({ open, onOpenChange, patientId, patientName }: 
 
     const payload = {
       ...form,
+      ...(appointmentId ? { appointment_id: appointmentId } : {}),
       recorded_at: new Date(form.recorded_at).toISOString(),
       temperature_c: Number(form.temperature_c),
       heart_rate_bpm: Number(form.heart_rate_bpm),
@@ -80,6 +83,7 @@ export function VitalSignDialog({ open, onOpenChange, patientId, patientName }: 
         method: 'POST',
         body: JSON.stringify(payload),
       })
+      onSaved?.()
       onOpenChange(false)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se pudieron registrar los signos vitales.')

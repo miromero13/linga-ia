@@ -1,55 +1,168 @@
-import { Link, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import type { LucideIcon } from 'lucide-react'
+import {
+  BarChart3,
+  CalendarDays,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Mic2,
+  ShieldCheck,
+  UserRound,
+  Users,
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarInset,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
-const navigation = [
-  { href: '/', label: 'Transcripción' },
-  { href: '/admin/users', label: 'Usuarios', permission: 'users:read' },
-  { href: '/staff', label: 'Personal', permission: 'staff:read' },
-  { href: '/patients', label: 'Pacientes', permission: 'patients:read' },
-  { href: '/consultations', label: 'Consultas', permission: 'consultations:read' },
-  { href: '/appointments', label: 'Citas', permission: 'appointments:read' },
-  { href: '/reports', label: 'Reportes', permission: 'reports:read' },
-  { href: '/audit', label: 'Auditoría', permission: 'audit:read' },
+type NavigationItem = {
+  href: string
+  label: string
+  icon: LucideIcon
+  permission?: string
+}
+
+const primaryNavigation: NavigationItem[] = [
+  { href: '/', label: 'Transcripción', icon: Mic2 },
+  { href: '/appointments', label: 'Citas', icon: CalendarDays, permission: 'appointments:read' },
+  { href: '/patients', label: 'Pacientes', icon: UserRound, permission: 'patients:read' },
 ]
+
+const EMPTY_PERMISSIONS: string[] = []
+
+const roleLabels: Record<string, string> = {
+  Administrator: 'Administrador',
+  Physician: 'Médico',
+  Nurse: 'Enfermería',
+  'Administrative staff': 'Personal administrativo',
+  Patient: 'Paciente',
+}
+
+const administrationNavigation: NavigationItem[] = [
+  { href: '/admin/users', label: 'Administrativo', icon: Users, permission: 'users:read' },
+  { href: '/staff', label: 'Personal clínico', icon: FileText, permission: 'staff:read' },
+  { href: '/reports', label: 'Reportes', icon: BarChart3, permission: 'reports:read' },
+  { href: '/audit', label: 'Auditoría', icon: ShieldCheck, permission: 'audit:read' },
+]
+
+function visibleNavigationItems(items: NavigationItem[], user: ReturnType<typeof useAuthStore.getState>['user']) {
+  const permissions = user?.permissions ?? EMPTY_PERMISSIONS
+  const isClinicalStaff = user?.roles.some((role) => role === 'Physician' || role === 'Nurse') ?? false
+  return items.filter((item) => (!item.permission || permissions.includes(item.permission)) && !(isClinicalStaff && (item.href === '/patients' || item.href === '/staff')))
+}
+
+function SidebarNavigation({ items, pathname }: { items: NavigationItem[]; pathname: string }) {
+  return (
+    <SidebarMenu>
+      {items.map((item) => {
+        const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+        const Icon = item.icon
+        return (
+          <SidebarMenuItem key={item.href}>
+            <SidebarMenuButton
+              render={<NavLink to={item.href} />}
+              isActive={isActive}
+              tooltip={item.label}
+            >
+              <Icon />
+              <span>{item.label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )
+      })}
+    </SidebarMenu>
+  )
+}
+
+function SidebarSection({ label, items, pathname }: { label: string; items: NavigationItem[]; pathname: string }) {
+  const user = useAuthStore((state) => state.user)
+  const visibleItems = visibleNavigationItems(items, user)
+  if (visibleItems.length === 0) return null
+  return <SidebarGroup className="px-4 py-2 group-data-[collapsible=icon]:px-2"><SidebarGroupLabel>{label}</SidebarGroupLabel><SidebarGroupContent><SidebarNavigation items={visibleItems} pathname={pathname} /></SidebarGroupContent></SidebarGroup>
+}
 
 export function AppShell() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
+  const pathname = useLocation().pathname
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-4">
-          <div>
-            <Link to="/" className="font-semibold tracking-tight text-foreground">LingaIA</Link>
-            <p className="text-xs text-muted-foreground">Espacio de atención intercultural</p>
+    <SidebarProvider>
+      <Sidebar collapsible="offcanvas" variant="sidebar">
+        <SidebarHeader className="h-16 flex-row items-center border-b border-sidebar-border px-2 py-3">
+          <Link to="/" className="flex items-center gap-3 rounded-md px-2 py-2 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <LayoutDashboard className="size-4" aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-semibold tracking-tight">LingaIA</span>
+              <span className="truncate text-xs text-sidebar-foreground/70">Atención intercultural</span>
+            </span>
+          </Link>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarSection label="Atención" items={primaryNavigation} pathname={pathname} />
+          <SidebarSection label="Administración" items={administrationNavigation} pathname={pathname} />
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-border bg-background/95 px-3 py-3 backdrop-blur md:px-4">
+          <SidebarTrigger />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">Espacio de atención intercultural</p>
+            <p className="hidden truncate text-xs text-muted-foreground sm:block">Gestión clínica y comunicación con pacientes</p>
           </div>
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Navegación principal">
-            {navigation
-              .filter((item) => !item.permission || user?.permissions.includes(item.permission))
-              .map((item) => (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-muted-foreground sm:inline">{user?.display_name}</span>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Abrir perfil de usuario"
+                  className="ml-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                />
+              }
             >
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      </header>
-      <Outlet />
-    </div>
+              <Avatar>
+                <AvatarFallback>{user?.display_name?.slice(0, 2).toUpperCase() || 'US'}</AvatarFallback>
+              </Avatar>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <div className="px-1.5 py-1">
+                <p className="truncate text-sm font-medium text-foreground">{user?.display_name || 'Usuario'}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {user?.roles.map((role) => roleLabels[role] || role).join(' · ') || 'Sin rol asignado'}
+                </p>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => void logout()}>
+                <LogOut />
+                Cerrar sesión
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <Outlet />
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
