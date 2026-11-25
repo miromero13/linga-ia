@@ -16,7 +16,6 @@ from app.modules.patients.models import Patient, VitalSign
 from app.modules.staff.models import Staff
 from app.modules.users.service import seed_initial_rbac
 from app.shared.audit import record_audit
-from app.shared.models import AuditEventRecord
 
 
 DEMO_ACCOUNTS = (
@@ -146,7 +145,6 @@ def reset_application_data(db: Session) -> None:
         RefreshSession,
         user_roles,
         role_permissions,
-        AuditEventRecord,
         User,
         Role,
         Permission,
@@ -168,12 +166,6 @@ def seed_accounts(db: Session) -> dict[str, User]:
         )
         db.add(user)
         db.flush()
-        record_audit(
-            db,
-            action="user_created",
-            resource=f"user:{user.id}",
-            result="success",
-        )
         accounts[user.email] = user
     return accounts
 
@@ -215,7 +207,8 @@ def seed_clinical_records(
     accounts: dict[str, User],
 ) -> tuple[int, int]:
     physician = db.scalar(select(Staff).where(Staff.user_id == accounts["medico.demo@lingaia.local"].id))
-    if physician is None or len(patients) < 2:
+    nurse = db.scalar(select(Staff).where(Staff.user_id == accounts["enfermeria.demo@lingaia.local"].id))
+    if physician is None or nurse is None or len(patients) < 2:
         raise RuntimeError("Demo clinical records require a physician and two patients.")
     appointment_times = (
         datetime(2030, 1, 2, 10, 0, tzinfo=timezone.utc),
@@ -225,6 +218,7 @@ def seed_clinical_records(
         Appointment(
             patient_id=patient.id,
             physician_id=physician.id,
+            nurse_id=nurse.id,
             starts_at=starts_at,
             reason=reason,
             status="scheduled",
@@ -235,13 +229,7 @@ def seed_clinical_records(
     ]
     db.add_all(appointments)
     db.flush()
-    for appointment in appointments:
-        record_audit(
-            db,
-            action="appointment_scheduled",
-            resource=f"appointment:{appointment.id}",
-            result="success",
-        )
+    appointments[0].status = "completed"
     consultation = Consultation(
         appointment_id=appointments[0].id,
         patient_id=patients[0].id,
@@ -252,12 +240,6 @@ def seed_clinical_records(
     )
     db.add(consultation)
     db.flush()
-    record_audit(
-        db,
-        action="consultation_created",
-        resource=f"consultation:{consultation.id}",
-        result="success",
-    )
     return len(appointments), 1
 
 
@@ -271,6 +253,12 @@ def bootstrap(db: Session) -> dict[str, int]:
     patients_created, vitals_created, patients = seed_patients(db)
     appointments_created, consultations_created = seed_clinical_records(db, patients, accounts)
     db.commit()
+    for user in accounts.values():
+        record_audit(action="user_created", resource=f"user:{user.id}", result="success")
+    for appointment in db.scalars(select(Appointment)).all():
+        record_audit(action="appointment_scheduled", resource=f"appointment:{appointment.id}", result="success")
+    for consultation in db.scalars(select(Consultation)).all():
+        record_audit(action="consultation_created", resource=f"consultation:{consultation.id}", result="success")
     return {
         "accounts": len(accounts),
         "staff": staff_created,

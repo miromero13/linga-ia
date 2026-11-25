@@ -39,8 +39,8 @@ def list_users(
     db: Session = Depends(get_db),
     _actor: AuthUserModel = Depends(require_permission("users:read")),
 ) -> UserListResponse:
-    statement = select(User).order_by(User.display_name)
-    count_statement = select(func.count()).select_from(User)
+    statement = select(User).where(User.roles.any(Role.name.in_(("Administrator", "Administrative staff")))).order_by(User.display_name)
+    count_statement = select(func.count()).select_from(User).where(User.roles.any(Role.name.in_(("Administrator", "Administrative staff"))))
     if search:
         pattern = f"%{search.strip()}%"
         statement = statement.where(User.display_name.ilike(pattern) | User.email.ilike(pattern))
@@ -93,7 +93,7 @@ def create_user_endpoint(
             email=payload.email,
             display_name=payload.display_name,
             password=payload.password,
-            roles=payload.roles,
+            roles=[payload.role],
             actor_id=actor.id,
         )
     except DuplicateUserError as exc:

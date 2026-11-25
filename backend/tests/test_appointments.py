@@ -17,7 +17,7 @@ from app.modules.appointments.router import router
 from app.modules.auth.models import Permission, Role, User
 from app.modules.patients.models import Patient
 from app.modules.staff.models import Staff
-from app.shared.models import AuditEventRecord
+from app.shared.audit import read_audit_events
 
 
 @pytest.fixture
@@ -84,12 +84,12 @@ def test_schedule_list_reschedule_cancel_and_audit(appointments_api):
     assert created.json()["status"] == "scheduled"
     listing = client.get(f"/appointments?patient_id={patient_id}", headers=headers)
     assert listing.status_code == 200 and len(listing.json()) == 1
-    rescheduled = client.patch(f"/appointments/{appointment_id}", json={"starts_at": "2030-01-02T11:00:00Z"}, headers=headers)
+    rescheduled = client.patch(f"/appointments/{appointment_id}", json={"starts_at": "2030-01-02T11:00:00Z", "reason": "Cambio solicitado por el paciente"}, headers=headers)
     assert rescheduled.status_code == 200 and rescheduled.json()["starts_at"].startswith("2030-01-02T11:00:00")
     cancelled = client.post(f"/appointments/{appointment_id}/cancel", headers=headers)
     assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
     db = factory()
-    assert db.scalar(select(func.count()).select_from(AuditEventRecord)) == 3
+    assert len(read_audit_events()) == 3
     assert db.scalar(select(func.count()).select_from(Appointment)) == 1
     db.close()
 
@@ -106,7 +106,7 @@ def test_physician_time_conflict_rejected_without_mutation(appointments_api):
     assert client.get("/appointments", headers=headers).json() == before
     db = factory()
     assert db.scalar(select(func.count()).select_from(Appointment)) == 1
-    assert db.scalar(select(func.count()).select_from(AuditEventRecord)) == 1
+    assert len(read_audit_events()) == 1
     db.close()
 
 
@@ -117,14 +117,35 @@ def test_reschedule_conflict_and_validation_preserve_stored_state(appointments_a
     second = client.post("/appointments", json=appointment_payload(patient_id, physician_id, "2030-01-02T11:00:00Z"), headers=headers)
     assert first.status_code == second.status_code == 201
     before = client.get("/appointments", headers=headers).json()
-    failed = client.patch(f"/appointments/{second.json()['id']}", json={"starts_at": "2030-01-02T10:00:00Z"}, headers=headers)
+    failed = client.patch(f"/appointments/{second.json()['id']}", json={"starts_at": "2030-01-02T10:00:00Z", "reason": "Conflicto de agenda"}, headers=headers)
     invalid = client.post("/appointments", json={**appointment_payload(patient_id, physician_id), "reason": "   "}, headers=headers)
     assert failed.status_code == 409
     assert invalid.status_code == 422
     assert client.get("/appointments", headers=headers).json() == before
     db = factory()
-    assert db.scalar(select(func.count()).select_from(AuditEventRecord)) == 2
+    assert len(read_audit_events()) == 2
     db.close()
+
+
+def test_clinical_staff_only_see_assigned_appointments(appointments_api):
+    client, factory, tokens, patient_id, _physician_id = appointments_api
+    db = factory()
+    permission = db.scalar(select(Permission).where(Permission.key == "appointments:read"))
+    role = Role(name="Nurse", description="Nurse", permissions=[permission])
+    nurse = User(email="nurse@example.com", display_name="Nurse", password_hash="unused", roles=[role])
+    db.add(nurse)
+    db.flush()
+    assigned_staff = Staff(user_id=nurse.id, full_name="Nurse Example", position="Nurse", status="active")
+    db.add(assigned_staff)
+    db.commit()
+    db.refresh(nurse)
+    db.refresh(assigned_staff)
+    nurse_token, _ = create_access_token(nurse.id, ["appointments:read"])
+    db.close()
+    assigned = client.post("/appointments", json={**appointment_payload(patient_id, assigned_staff.id, "2030-01-02T12:00:00Z"), "nurse_id": assigned_staff.id}, headers=auth(tokens["admin"]))
+    assert assigned.status_code == 201
+    visible = client.get("/appointments", headers=auth(nurse_token))
+    assert visible.status_code == 200 and [item["id"] for item in visible.json()] == [assigned.json()["id"]]
 
 
 def test_unknown_patient_and_physician_are_rejected(appointments_api):
@@ -136,5 +157,5 @@ def test_unknown_patient_and_physician_are_rejected(appointments_api):
     assert missing_physician.status_code == 404
     db = factory()
     assert db.scalar(select(func.count()).select_from(Appointment)) == 0
-    assert db.scalar(select(func.count()).select_from(AuditEventRecord)) == 0
+    assert len(read_audit_events()) == 0
     db.close()

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import os
 
+from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -20,6 +21,9 @@ class Settings:
     app_version: str = "0.1.0"
     database_url: str = "postgresql+psycopg://ilseromero@localhost:5432/lingaia"
     jwt_secret_key: str = ""
+    audit_encryption_key: str = ""
+    audit_view_key: str = ""
+    audit_storage_path: str = "data/audit.enc"
     jwt_issuer: str = "lingaia"
     jwt_audience: str = "lingaia-client"
     access_token_minutes: int = 15
@@ -37,6 +41,18 @@ class Settings:
         secure_cookies = os.getenv("SECURE_COOKIES", "false").lower() == "true"
         if len(jwt_secret_key) < 32:
             raise ValueError("JWT_SECRET_KEY must be configured with at least 32 characters.")
+        audit_encryption_key = os.getenv("AUDIT_ENCRYPTION_KEY", "").strip()
+        audit_view_key = os.getenv("AUDIT_VIEW_KEY", "").strip()
+        if not audit_encryption_key:
+            raise ValueError("AUDIT_ENCRYPTION_KEY must be configured.")
+        if not audit_view_key:
+            raise ValueError("AUDIT_VIEW_KEY must be configured.")
+        if audit_encryption_key == audit_view_key:
+            raise ValueError("AUDIT_ENCRYPTION_KEY and AUDIT_VIEW_KEY must be different.")
+        try:
+            Fernet(audit_encryption_key.encode("ascii"))
+        except (ValueError, UnicodeEncodeError) as exc:
+            raise ValueError("AUDIT_ENCRYPTION_KEY must be a valid Fernet key.") from exc
         if app_environment in {"staging", "production"} and not secure_cookies:
             raise ValueError("SECURE_COOKIES=true is required outside local development.")
         return cls(
@@ -45,6 +61,9 @@ class Settings:
             app_version=os.getenv("APP_VERSION", cls.app_version).strip() or cls.app_version,
             database_url=os.getenv("DATABASE_URL", cls.database_url).strip() or cls.database_url,
             jwt_secret_key=jwt_secret_key,
+            audit_encryption_key=audit_encryption_key,
+            audit_view_key=audit_view_key,
+            audit_storage_path=os.getenv("AUDIT_STORAGE_PATH", cls.audit_storage_path).strip() or cls.audit_storage_path,
             jwt_issuer=os.getenv("JWT_ISSUER", cls.jwt_issuer).strip() or cls.jwt_issuer,
             jwt_audience=os.getenv("JWT_AUDIENCE", cls.jwt_audience).strip() or cls.jwt_audience,
             access_token_minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", str(cls.access_token_minutes))),

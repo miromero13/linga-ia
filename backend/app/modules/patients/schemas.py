@@ -55,6 +55,7 @@ class PatientList(BaseModel):
 
 
 class VitalSignCreate(BaseModel):
+    appointment_id: int | None = Field(default=None, gt=0)
     recorded_at: datetime
     temperature_c: float = Field(ge=25, le=45)
     heart_rate_bpm: int = Field(ge=20, le=250)
@@ -75,6 +76,7 @@ class VitalSignResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     patient_id: int
+    appointment_id: int | None
     recorded_at: datetime
     temperature_c: float
     heart_rate_bpm: int

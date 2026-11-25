@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ...db.base import Base
@@ -29,9 +29,11 @@ class Patient(Base):
 
 class VitalSign(Base):
     __tablename__ = "vital_signs"
+    __table_args__ = (Index("uq_vital_signs_appointment_id", "appointment_id", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False, index=True)
+    appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id"), nullable=True, index=True)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     temperature_c: Mapped[float] = mapped_column(Float, nullable=False)
     heart_rate_bpm: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -41,3 +43,4 @@ class VitalSign(Base):
     oxygen_saturation: Mapped[float] = mapped_column(Float, nullable=False)
     notes: Mapped[str | None] = mapped_column(String(1000))
     patient: Mapped[Patient] = relationship(back_populates="vital_signs")
+    appointment: Mapped["Appointment | None"] = relationship(back_populates="vital_sign")

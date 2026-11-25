@@ -1,12 +1,19 @@
 """Patient and vital-sign business operations."""
 
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ...shared.audit import record_audit
+from ..appointments.models import Appointment
 from .models import Patient, VitalSign
 from .repository import find_identity
 
 
 class DuplicatePatientError(Exception):
+    pass
+
+
+class VitalAppointmentError(Exception):
     pass
 
 
@@ -16,8 +23,8 @@ def create_patient(db: Session, values: dict, actor_id: int) -> Patient:
     patient = Patient(**values)
     db.add(patient)
     db.flush()
-    record_audit(db, action="patient_created", resource=f"patient:{patient.id}", result="success", actor_id=actor_id)
     db.commit()
+    record_audit(action="patient_created", resource=f"patient:{patient.id}", result="success", actor_id=actor_id)
     db.refresh(patient)
     return patient
 
@@ -31,17 +38,32 @@ def update_patient(db: Session, patient: Patient, values: dict, actor_id: int) -
     for key, value in values.items():
         setattr(patient, key, value)
     db.flush()
-    record_audit(db, action="patient_updated", resource=f"patient:{patient.id}", result="success", actor_id=actor_id)
     db.commit()
+    record_audit(action="patient_updated", resource=f"patient:{patient.id}", result="success", actor_id=actor_id)
     db.refresh(patient)
     return patient
 
 
 def create_vital(db: Session, patient: Patient, values: dict, actor_id: int) -> VitalSign:
+    appointment_id = values.get("appointment_id")
+    if appointment_id is not None:
+        appointment = db.get(Appointment, appointment_id)
+        if appointment is None or appointment.patient_id != patient.id:
+            raise VitalAppointmentError
+        if appointment.status != "scheduled":
+            raise VitalAppointmentError
+        if db.scalar(select(VitalSign.id).where(VitalSign.appointment_id == appointment_id)) is not None:
+            raise VitalAppointmentError
     vital = VitalSign(patient_id=patient.id, **values)
-    db.add(vital)
-    db.flush()
-    record_audit(db, action="vital_sign_recorded", resource=f"patient:{patient.id}/vital:{vital.id}", result="success", actor_id=actor_id)
-    db.commit()
+    try:
+        if appointment is not None:
+            appointment.status = "ready_for_consultation"
+        db.add(vital)
+        db.flush()
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise VitalAppointmentError from exc
+    record_audit(action="vital_sign_recorded", resource=f"patient:{patient.id}/vital:{vital.id}", result="success", actor_id=actor_id)
     db.refresh(vital)
     return vital

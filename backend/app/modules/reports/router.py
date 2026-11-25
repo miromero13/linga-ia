@@ -1,11 +1,13 @@
 """Protected operational reports and audit endpoints."""
 
 from datetime import date
+import hmac
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...core.dependencies import require_permission
+from ...core.config import settings
 from ...db.session import get_db
 from ..auth.models import User
 from .schemas import AuditEventList, ReportSummary
@@ -40,10 +42,12 @@ def get_report_summary(
 def get_audit_events(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
-    db: Session = Depends(get_db),
+    view_key: str | None = Header(default=None, alias="X-Audit-View-Key"),
     _actor: User = Depends(require_permission("audit:read")),
 ) -> AuditEventList:
-    return list_audit_events(db, page=page, page_size=page_size)
+    if view_key is None or not hmac.compare_digest(view_key, settings.audit_view_key):
+        raise HTTPException(status_code=403, detail="Invalid or missing audit viewing key.")
+    return list_audit_events(page=page, page_size=page_size)
 
 
 router.include_router(reports_router)

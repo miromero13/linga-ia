@@ -31,16 +31,20 @@ def admin_client() -> Generator[tuple[TestClient, sessionmaker[Session]], None, 
             db.close()
 
     db = session_factory()
+    read_permission = Permission(key="users:read", description="Read users")
     permission = Permission(key="users:write", description="Manage users")
     deactivate_permission = Permission(key="users:deactivate", description="Deactivate users")
-    role = Role(name="Administrator", description="Administrator", permissions=[permission, deactivate_permission])
+    role = Role(name="Administrator", description="Administrator", permissions=[read_permission, permission, deactivate_permission])
+    administrative_role = Role(name="Administrative staff", description="Administrative staff")
+    limited_role = Role(name="Limited", description="No user read access")
     admin = User(
         email="admin@example.com",
         display_name="Admin",
         password_hash=hash_password("admin-password"),
         roles=[role],
     )
-    db.add(admin)
+    limited = User(email="limited@example.com", display_name="Limited", password_hash=hash_password("limited-password"), roles=[limited_role])
+    db.add_all([admin, administrative_role, limited_role, limited])
     db.commit()
     db.refresh(admin)
     app.dependency_overrides[get_db] = override_get_db
@@ -54,7 +58,16 @@ def admin_token(session_factory: sessionmaker[Session]) -> str:
     db = session_factory()
     admin = db.scalar(select(User).where(User.email == "admin@example.com"))
     assert admin is not None
-    token, _ = create_access_token(admin.id, ["users:write", "users:deactivate"])
+    token, _ = create_access_token(admin.id, ["users:read", "users:write", "users:deactivate"])
+    db.close()
+    return token
+
+
+def limited_token(session_factory: sessionmaker[Session]) -> str:
+    db = session_factory()
+    limited = db.scalar(select(User).where(User.email == "limited@example.com"))
+    assert limited is not None
+    token, _ = create_access_token(limited.id, [])
     db.close()
     return token
 
@@ -66,7 +79,7 @@ def test_user_administration_requires_permission(admin_client: tuple[TestClient,
 
     response = client.get(
         "/users",
-        headers={"Authorization": f"Bearer {admin_token(session_factory)}"},
+        headers={"Authorization": f"Bearer {limited_token(session_factory)}"},
     )
     assert response.status_code == 403
     assert response.json() == {"detail": "You do not have permission to perform this action."}
@@ -81,12 +94,18 @@ def test_admin_can_create_user_and_duplicate_is_rejected_without_extra_record(
         "email": "nurse@example.com",
         "display_name": "Nurse Test",
         "password": "nurse-password",
-        "roles": [],
+        "role": "Administrative staff",
     }
 
     created = client.post("/users", json=payload, headers=headers)
     assert created.status_code == 201
     assert created.json()["email"] == "nurse@example.com"
+    assert created.json()["roles"] == ["Administrative staff"]
+    listed = client.get("/users", headers=headers)
+    assert listed.status_code == 200
+    assert [item["email"] for item in listed.json()["items"]] == ["admin@example.com", "nurse@example.com"]
+    assert listed.json()["items"][0]["roles"] == ["Administrator"]
+    assert listed.json()["items"][1]["roles"] == ["Administrative staff"]
 
     duplicate = client.post("/users", json=payload, headers=headers)
     assert duplicate.status_code == 409
@@ -108,7 +127,7 @@ def test_admin_can_deactivate_user_and_revoke_access(
             "email": "inactive@example.com",
             "display_name": "Inactive",
             "password": "inactive-password",
-            "roles": [],
+            "role": "Administrative staff",
         },
         headers=headers,
     )

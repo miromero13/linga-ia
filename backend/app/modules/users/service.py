@@ -26,6 +26,7 @@ DEFAULT_PERMISSIONS: dict[str, str] = {
     "staff:read": "Read staff profiles",
     "staff:write": "Create and edit staff profiles",
     "patients:read": "Read patient records",
+    "patients:details": "Read detailed patient clinical data",
     "patients:write": "Create and edit patient records",
     "vitals:read": "Read patient vital signs",
     "vitals:write": "Record patient vital signs",
@@ -39,17 +40,20 @@ DEFAULT_PERMISSIONS: dict[str, str] = {
 }
 
 DEFAULT_ROLES: dict[str, tuple[str, ...]] = {
-    "Administrator": tuple(DEFAULT_PERMISSIONS),
+    "Administrator": tuple(
+        permission
+        for permission in DEFAULT_PERMISSIONS
+        if permission not in {"vitals:write", "consultations:write"}
+    ),
     "Physician": (
-        "patients:read",
+        "patients:details",
         "vitals:read",
-        "staff:read",
         "translations:use",
         "consultations:read",
         "consultations:write",
         "appointments:read",
     ),
-    "Nurse": ("patients:read", "vitals:read", "vitals:write", "staff:read"),
+    "Nurse": ("patients:read", "vitals:read", "vitals:write", "staff:read", "appointments:read"),
     "Administrative staff": (
         "patients:read",
         "patients:write",
@@ -93,14 +97,13 @@ def create_user(db: Session, *, email: str, display_name: str, password: str, ro
     )
     db.add(user)
     db.flush()
+    db.commit()
     record_audit(
-        db,
         action="user_created",
         resource=f"user:{user.id}",
         result="success",
         actor_id=actor_id,
     )
-    db.commit()
     db.refresh(user)
     return user
 
@@ -127,14 +130,13 @@ def update_user(
         user.password_hash = hash_password(password)
     if roles is not None:
         user.roles = resolve_roles(db, roles)
+    db.commit()
     record_audit(
-        db,
         action="user_updated",
         resource=f"user:{user.id}",
         result="success",
         actor_id=actor_id,
     )
-    db.commit()
     db.refresh(user)
     return user
 
@@ -146,14 +148,13 @@ def deactivate_user(db: Session, user: User, actor_id: int) -> None:
         .where(RefreshSession.user_id == user.id, RefreshSession.revoked_at.is_(None))
         .values(revoked_at=func.now())
     )
+    db.commit()
     record_audit(
-        db,
         action="user_deactivated",
         resource=f"user:{user.id}",
         result="success",
         actor_id=actor_id,
     )
-    db.commit()
 
 
 def seed_initial_rbac(db: Session, *, commit: bool = True) -> None:

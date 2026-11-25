@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -17,7 +17,8 @@ from app.modules.consultations.models import Consultation
 from app.modules.patients.models import Patient
 from app.modules.reports.router import router
 from app.modules.staff.models import Staff
-from app.shared.models import AuditEventRecord
+from app.shared.audit import read_audit_events
+from app.shared.audit import record_audit
 
 
 @pytest.fixture
@@ -49,16 +50,15 @@ def reports_api() -> Generator[tuple[TestClient, dict[str, str]], None, None]:
     second = Appointment(patient_id=patient_ayr.id, physician_id=physician.id, starts_at=datetime(2030, 1, 3, 10, tzinfo=timezone.utc), reason="Control", status="cancelled")
     consultation = Consultation(patient_id=patient_quy.id, staff_id=physician.id, appointment_id=None, diagnosis="Cough", prescription=None, evolution=None, created_at=datetime(2030, 1, 2, 11, tzinfo=timezone.utc), updated_at=datetime(2030, 1, 2, 11, tzinfo=timezone.utc))
     db.add_all([first, second, consultation])
-    db.add_all([
-        AuditEventRecord(actor_id=None, action="appointment_scheduled", resource="appointment:1", result="success", metadata_json={"phone": "secret"}),
-        AuditEventRecord(actor_id=None, action="consultation_created", resource="consultation:1", result="success"),
-    ])
     db.commit()
+    assert len(read_audit_events()) == 0
     tokens = {
         "admin": create_access_token(admin.id, ["reports:read", "audit:read"])[0],
         "denied": create_access_token(denied.id, [])[0],
     }
     db.close()
+    record_audit(action="appointment_scheduled", resource="appointment:1", result="success", metadata={"phone": "secret"})
+    record_audit(action="consultation_created", resource="consultation:1", result="success")
 
     app = FastAPI()
     app.include_router(router)
@@ -93,7 +93,11 @@ def test_audit_requires_permission_paginates_and_masks_sensitive_values(reports_
     client, tokens = reports_api
     assert client.get("/audit").status_code == 401
     assert client.get("/audit", headers=auth(tokens["denied"])).status_code == 403
-    response = client.get("/audit?page=1&page_size=1", headers=auth(tokens["admin"]))
+    assert client.get("/audit", headers={**auth(tokens["admin"]), "X-Audit-View-Key": "wrong"}).status_code == 403
+    assert client.get("/audit?view_key=test-audit-view-key", headers=auth(tokens["admin"])).status_code == 403
+    assert client.get("/audit", headers={**auth(tokens["denied"]), "X-Audit-View-Key": "test-audit-view-key"}).status_code == 403
+    assert client.get("/audit", headers={**auth(tokens["admin"]), "X-Audit-View-Key": "test-audit-view-key"}).status_code == 200
+    response = client.get("/audit?page=1&page_size=1", headers={**auth(tokens["admin"]), "X-Audit-View-Key": "test-audit-view-key"})
     assert response.status_code == 200
     payload = response.json()
     assert payload["total"] == 2

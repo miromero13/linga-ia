@@ -9,7 +9,7 @@ from ..appointments.models import Appointment
 from ..consultations.models import Consultation
 from ..patients.models import Patient
 from ..staff.models import Staff
-from ...shared.models import AuditEventRecord
+from ...shared.audit import read_audit_events
 from .schemas import AuditEventList, AuditEventResponse, LanguageReport, ReportSummary, StaffReport
 
 
@@ -110,14 +110,10 @@ def _masked_resource(resource: str) -> str:
     return f"{resource_type}:***"
 
 
-def list_audit_events(db: Session, *, page: int, page_size: int) -> AuditEventList:
-    total = db.scalar(select(func.count()).select_from(AuditEventRecord)) or 0
-    events = db.scalars(
-        select(AuditEventRecord)
-        .order_by(AuditEventRecord.occurred_at.desc(), AuditEventRecord.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
+def list_audit_events(*, page: int, page_size: int) -> AuditEventList:
+    events = sorted(read_audit_events(), key=lambda event: (event.occurred_at, event.id), reverse=True)
+    total = len(events)
+    events = events[(page - 1) * page_size:page * page_size]
     items = [
         AuditEventResponse(
             id=event.id,

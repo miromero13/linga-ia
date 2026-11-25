@@ -37,38 +37,35 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
     normalized_email = email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None:
+        db.commit()
         record_audit(
-            db,
             action="login_failure",
             resource="auth",
             result="invalid_credentials",
             metadata={"email": normalized_email},
         )
-        db.commit()
         raise InvalidCredentialsError
 
     if user.status != "active" or not verify_password(password, user.password_hash):
         user.failed_login_attempts += 1
+        db.commit()
         record_audit(
-            db,
             action="login_failure",
             resource=f"user:{user.id}",
             result="inactive_user" if user.status != "active" else "invalid_credentials",
             actor_id=user.id,
         )
-        db.commit()
         raise InvalidCredentialsError
 
     user.failed_login_attempts = 0
     user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
     record_audit(
-        db,
         action="login_success",
         resource=f"user:{user.id}",
         result="success",
         actor_id=user.id,
     )
-    db.commit()
     db.refresh(user)
     return user
 

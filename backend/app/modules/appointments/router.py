@@ -25,9 +25,9 @@ router = APIRouter(prefix="/appointments", tags=["appointments"])
 def get_appointments(
     patient_id: int | None = Query(default=None, gt=0),
     db: Session = Depends(get_db),
-    _actor: User = Depends(require_permission("appointments:read")),
+    actor: User = Depends(require_permission("appointments:read")),
 ) -> list[Appointment]:
-    return list_appointments(db, patient_id)
+    return list_appointments(db, patient_id, actor)
 
 
 @router.post("", response_model=AppointmentResponse, status_code=201)
@@ -52,7 +52,7 @@ def patch_appointment(
     actor: User = Depends(require_permission("appointments:write")),
 ) -> Appointment:
     try:
-        return reschedule_appointment(db, appointment_id, payload.starts_at, actor.id)
+        return reschedule_appointment(db, appointment_id, payload.starts_at, payload.reason, actor.id)
     except AppointmentConflictError as exc:
         raise HTTPException(status_code=409, detail="The physician already has an appointment at this time.") from exc
     except AppointmentNotFoundError as exc:

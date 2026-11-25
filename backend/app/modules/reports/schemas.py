@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
 class LanguageReport(BaseModel):
@@ -30,8 +30,6 @@ class ReportSummary(BaseModel):
 
 
 class AuditEventResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     actor_id: int | None
     action: str

@@ -11,7 +11,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.modules.auth.models import RefreshSession, User
-from app.shared.models import AuditEventRecord
+from app.shared.audit import read_audit_events
 
 
 @pytest.fixture
@@ -126,8 +126,9 @@ def test_inactive_user_cannot_login_and_failure_is_audited(client: TestClient) -
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Invalid email or password."}
+    events = read_audit_events()
+    event = next((item for item in events if item.action == "login_failure"), None)
     db = app.state.test_session_factory()
-    event = db.scalar(select(AuditEventRecord).where(AuditEventRecord.action == "login_failure"))
     user = db.scalar(select(User).where(User.email == "doctor@example.com"))
     assert event is not None
     assert event.result == "inactive_user"

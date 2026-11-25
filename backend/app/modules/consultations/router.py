@@ -7,11 +7,12 @@ from ...core.dependencies import require_permission
 from ...db.session import get_db
 from ..auth.models import User
 from ..appointments.models import Appointment
+from ..appointments.service import physician_can_access_patient
 from ..patients.models import Patient
 from ..staff.models import Staff
 from .models import Consultation
 from .schemas import ConsultationCreate, ConsultationResponse, ConsultationUpdate
-from .service import create_consultation, list_patient_consultations, update_consultation
+from .service import DuplicateAppointmentConsultationError, create_consultation, list_patient_consultations, update_consultation
 
 router = APIRouter(tags=["consultations"])
 consultations_router = APIRouter(prefix="/consultations")
@@ -31,20 +32,27 @@ def post_consultation(payload: ConsultationCreate, db: Session = Depends(get_db)
             raise HTTPException(status_code=404, detail="Appointment not found.")
         if appointment.patient_id != patient.id or appointment.physician_id != staff.id:
             raise HTTPException(status_code=409, detail="Appointment does not match the patient and staff member.")
-    return create_consultation(
-        db,
-        patient=patient,
-        staff=staff,
-        values=payload.model_dump(exclude={"patient_id", "staff_id"}),
-        actor_id=actor.id,
-    )
+        if "Physician" in {role.name for role in actor.roles} and not physician_can_access_patient(db, actor, patient.id):
+            raise HTTPException(status_code=403, detail="The consultation is no longer active.")
+    try:
+        return create_consultation(
+            db,
+            patient=patient,
+            staff=staff,
+            values=payload.model_dump(exclude={"patient_id", "staff_id"}),
+            actor_id=actor.id,
+        )
+    except DuplicateAppointmentConsultationError as exc:
+        raise HTTPException(status_code=409, detail="This appointment already has a consultation.") from exc
 
 
 @consultations_router.get("/{consultation_id}", response_model=ConsultationResponse)
-def get_consultation(consultation_id: int, db: Session = Depends(get_db), _actor: User = Depends(require_permission("consultations:read"))) -> Consultation:
+def get_consultation(consultation_id: int, db: Session = Depends(get_db), actor: User = Depends(require_permission("consultations:read"))) -> Consultation:
     consultation = db.get(Consultation, consultation_id)
     if consultation is None:
         raise HTTPException(status_code=404, detail="Consultation not found.")
+    if not physician_can_access_patient(db, actor, consultation.patient_id):
+        raise HTTPException(status_code=403, detail="Patient details are only available during an assigned consultation.")
     return consultation
 
 
@@ -53,6 +61,8 @@ def patch_consultation(consultation_id: int, payload: ConsultationUpdate, db: Se
     consultation = db.get(Consultation, consultation_id)
     if consultation is None:
         raise HTTPException(status_code=404, detail="Consultation not found.")
+    if not physician_can_access_patient(db, actor, consultation.patient_id):
+        raise HTTPException(status_code=403, detail="Patient details are only available during an assigned consultation.")
     values = payload.model_dump(exclude_unset=True)
     if not values:
         raise HTTPException(status_code=422, detail="At least one consultation field must be provided.")
@@ -60,9 +70,11 @@ def patch_consultation(consultation_id: int, payload: ConsultationUpdate, db: Se
 
 
 @consultations_router.get("/patients/{patient_id}/consultations", response_model=list[ConsultationResponse])
-def get_patient_history(patient_id: int, db: Session = Depends(get_db), _actor: User = Depends(require_permission("consultations:read"))) -> list[Consultation]:
+def get_patient_history(patient_id: int, db: Session = Depends(get_db), actor: User = Depends(require_permission("consultations:read"))) -> list[Consultation]:
     if db.get(Patient, patient_id) is None:
         raise HTTPException(status_code=404, detail="Patient not found.")
+    if not physician_can_access_patient(db, actor, patient_id):
+        raise HTTPException(status_code=403, detail="Patient details are only available during an assigned consultation.")
     return list_patient_consultations(db, patient_id)
 
 

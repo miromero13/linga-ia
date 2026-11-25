@@ -40,6 +40,10 @@ build/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local application runtime state
+backend/data/
+
 # Local Pi runtime state
 .atl/
 .pi/

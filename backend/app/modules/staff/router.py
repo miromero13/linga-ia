@@ -9,7 +9,7 @@ from ..auth.models import User
 from .models import Staff
 from .repository import get_staff, list_staff
 from .schemas import StaffCreateRequest, StaffListResponse, StaffResponse, StaffUpdateRequest
-from .service import DuplicateStaffUserError, create_staff, set_staff_status, update_staff
+from .service import DuplicateStaffAccountError, DuplicateStaffUserError, UnknownStaffRoleError, create_staff, set_staff_status, update_staff
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 
@@ -23,9 +23,11 @@ def get_staff_list(search: str | None = Query(default=None, max_length=160), sta
 @router.post("", response_model=StaffResponse, status_code=status.HTTP_201_CREATED)
 def create_staff_endpoint(payload: StaffCreateRequest, db: Session = Depends(get_db), actor: User = Depends(require_permission("staff:write"))) -> Staff:
     try:
-        return create_staff(db, user_id=payload.user_id, full_name=payload.full_name, position=payload.position, specialty=payload.specialty, actor_id=actor.id)
-    except DuplicateStaffUserError as exc:
-        raise HTTPException(409, "A user account is already linked to a staff profile.") from exc
+        return create_staff(db, email=payload.email, password=payload.password, role=payload.role, full_name=payload.full_name, position=payload.position, specialty=payload.specialty, actor_id=actor.id)
+    except DuplicateStaffAccountError as exc:
+        raise HTTPException(409, "A user account with this email already exists or is already linked to a staff profile.") from exc
+    except UnknownStaffRoleError as exc:
+        raise HTTPException(400, "The selected staff role is invalid.") from exc
 
 
 @router.patch("/{staff_id}", response_model=StaffResponse)

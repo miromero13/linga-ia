@@ -1,5 +1,7 @@
 """User administration request and response contracts."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -16,7 +18,7 @@ class UserCreateRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     display_name: str = Field(min_length=1, max_length=160)
     password: str = Field(min_length=8, max_length=256)
-    roles: list[str] = Field(default_factory=list)
+    role: Literal["Administrator", "Administrative staff"]
 
 
 class UserUpdateRequest(BaseModel):
