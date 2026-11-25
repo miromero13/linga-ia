@@ -35,6 +35,8 @@ export async function getReportSummary(filters: SummaryFilters): Promise<ReportS
   return apiRequest<ReportSummary>(`/reports/summary${query.size ? `?${query}` : ''}`)
 }
 
-export function getAuditEvents(page: number, pageSize = 25): Promise<AuditEventList> {
-  return apiRequest<AuditEventList>(`/audit?page=${page}&page_size=${pageSize}`)
+export function getAuditEvents(page: number, pageSize = 25, viewKey = ''): Promise<AuditEventList> {
+  const path = `/audit?page=${page}&page_size=${pageSize}`
+  if (!viewKey) return apiRequest<AuditEventList>(path)
+  return apiRequest<AuditEventList>(path, { headers: { 'X-Audit-View-Key': viewKey } })
 }

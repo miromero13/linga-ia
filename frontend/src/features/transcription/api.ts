@@ -4,6 +4,10 @@ import { createAuthenticatedWebSocket } from '@/lib/websocket-client'
 import type { SourceLanguage } from './types'
 import { PCM_CHANNELS, PCM_SAMPLE_RATE_HZ, STREAM_TIMESLICE_MS } from './types'
 
+const AUDIO_FRAME_HEADER_SIZE = 12
+const AUDIO_FRAME_MAGIC = [0x4c, 0x47, 0x41, 0x31] as const
+const AUDIO_FRAME_VERSION = 1
+
 export type TranscriptionResult = {
   sourceText: string
   translation: string | null
@@ -41,6 +45,7 @@ export function createTranscriptionStream(
   const socket = createAuthenticatedWebSocket('/ws')
   let stopRequested = false
   let errorReported = false
+  let nextAudioSequence = 0
   let readyResolve: (() => void) | null = null
   let readyReject: ((reason: Error) => void) | null = null
   const ready = new Promise<void>((resolve, reject) => {
@@ -101,7 +106,16 @@ export function createTranscriptionStream(
     ready,
     sendAudio: (pcm) => {
       if (socket.readyState !== WebSocket.OPEN) return
-      socket.send(pcm.slice().buffer)
+      const frame = new ArrayBuffer(AUDIO_FRAME_HEADER_SIZE + pcm.byteLength)
+      const header = new DataView(frame, 0, AUDIO_FRAME_HEADER_SIZE)
+      AUDIO_FRAME_MAGIC.forEach((byte, index) => header.setUint8(index, byte))
+      header.setUint8(4, AUDIO_FRAME_VERSION)
+      header.setUint8(5, 0)
+      header.setUint16(6, 0, true)
+      header.setUint32(8, nextAudioSequence, true)
+      nextAudioSequence = (nextAudioSequence + 1) >>> 0
+      new Uint8Array(frame, AUDIO_FRAME_HEADER_SIZE).set(pcm)
+      socket.send(frame)
     },
     stop: () => {
       if (socket.readyState !== WebSocket.OPEN || stopRequested) return

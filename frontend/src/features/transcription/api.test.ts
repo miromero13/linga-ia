@@ -70,11 +70,21 @@ describe('transcription stream', () => {
 
     stream.sendAudio(new Uint8Array([1, 2, 3, 4]))
     expect(socket.sent[1]).toBeInstanceOf(ArrayBuffer)
+    expect(Array.from(new Uint8Array(socket.sent[1] as ArrayBuffer))).toEqual([
+      0x4c, 0x47, 0x41, 0x31,
+      0x01, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00,
+      0x01, 0x02, 0x03, 0x04,
+    ])
+    stream.sendAudio(new Uint8Array([5, 6]))
+    expect(Array.from(new Uint8Array(socket.sent[2] as ArrayBuffer)).slice(8, 14)).toEqual([
+      0x01, 0x00, 0x00, 0x00, 0x05, 0x06,
+    ])
     socket.emitMessage({ type: 'transcript', status: 'final', text: 'hola', language_code: 'quy' })
     expect(events).toEqual([{ type: 'transcript', status: 'final', text: 'hola', language_code: 'quy' }])
 
     stream.stop()
-    expect(JSON.parse(socket.sent[2] as string)).toEqual({ type: 'audio_stop' })
+    expect(JSON.parse(socket.sent[3] as string)).toEqual({ type: 'audio_stop' })
   })
 
   it('posts source text and returns the Spanish translation', async () => {

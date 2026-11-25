@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -26,6 +26,7 @@ function App() {
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const streamRef = useRef<TranscriptionStream | null>(null)
   const requestRef = useRef(0)
+  const [manualText, setManualText] = useState('')
   const {
     status,
     sourceLanguage,
@@ -50,7 +51,13 @@ function App() {
     return capture
   }
 
-  const requestTranslation = (text: string, language: SourceLanguage, request: number) => {
+  const requestTranslation = (
+    text: string,
+    language: SourceLanguage,
+    request: number,
+    successMessage = 'Transcripción y traducción completadas.',
+    modelMetadata: Record<string, unknown> = { workflow: 'live-asr' },
+  ) => {
     if (!text.trim()) {
       setStatus('success')
       setMessage('No se recibió texto para traducir.')
@@ -58,12 +65,12 @@ function App() {
     }
     setStatus('processing')
     setMessage('Traduciendo al español…')
-    void translateText(text, language, { workflow: 'live-asr' })
+    void translateText(text, language, modelMetadata)
       .then((result) => {
         if (requestRef.current !== request) return
         setTranslatedText(result.translatedText)
         setStatus('success')
-        setMessage('Transcripción y traducción completadas.')
+        setMessage(successMessage)
       })
       .catch((translationError: unknown) => {
         if (requestRef.current !== request) return
@@ -114,6 +121,23 @@ function App() {
       setStatus('error')
       setError(detail)
     }
+  }
+
+  const translateManualText = () => {
+    const text = manualText.trim()
+    if (!text || isBusyOrRecording(status)) return
+    const request = requestRef.current + 1
+    requestRef.current = request
+    setError(null)
+    setSourceText(text)
+    setTranslatedText('')
+    requestTranslation(
+      text,
+      sourceLanguage,
+      request,
+      'Traducción de texto completada.',
+      { workflow: 'manual-text' },
+    )
   }
 
   const stopCapture = () => {
@@ -209,6 +233,8 @@ function App() {
   }
   const isRecording = status === 'recording'
   const isBusy = ['requesting', 'connecting', 'processing'].includes(status)
+  const isBusyOrRecording = (currentStatus: CaptureStatus) =>
+    ['requesting', 'connecting', 'processing', 'recording'].includes(currentStatus)
 
   return (
     <main className="app-shell">
@@ -250,6 +276,32 @@ function App() {
             ))}
           </SelectContent>
         </Select>
+      </section>
+
+      <section className="panel manual-panel" aria-labelledby="manual-title">
+        <p className="eyebrow">PRUEBA DE TRADUCCIÓN</p>
+        <h2 id="manual-title">Escribí el texto de origen</h2>
+        <p className="protocol-note">
+          Probá la traducción sin usar el micrófono ni el reconocimiento de voz.
+        </p>
+        <label className="field-label" htmlFor="manual-source-text">Texto en idioma de origen</label>
+        <textarea
+          id="manual-source-text"
+          className="manual-textarea"
+          value={manualText}
+          onChange={(event) => setManualText(event.target.value)}
+          placeholder="Escribí una frase en Quechua o Aymara…"
+          disabled={isBusyOrRecording(status)}
+          rows={4}
+        />
+        <button
+          type="button"
+          className="capture-button"
+          onClick={translateManualText}
+          disabled={!manualText.trim() || isBusyOrRecording(status)}
+        >
+          Traducir texto
+        </button>
       </section>
 
       <section className="panel capture-panel" aria-labelledby="capture-title">
