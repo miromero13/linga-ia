@@ -59,7 +59,7 @@ def patch_consultation(consultation_id: int, payload: ConsultationUpdate, db: Se
     return update_consultation(db, consultation, values, actor.id)
 
 
-@router.get("/patients/{patient_id}/consultations", response_model=list[ConsultationResponse])
+@consultations_router.get("/patients/{patient_id}/consultations", response_model=list[ConsultationResponse])
 def get_patient_history(patient_id: int, db: Session = Depends(get_db), _actor: User = Depends(require_permission("consultations:read"))) -> list[Consultation]:
     if db.get(Patient, patient_id) is None:
         raise HTTPException(status_code=404, detail="Patient not found.")

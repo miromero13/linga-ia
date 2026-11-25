@@ -75,7 +75,7 @@ def test_create_consultation_and_read_patient_history_are_audited(consultation_a
     created = client.post("/consultations", json=consultation_payload(patient_id, staff_id), headers=headers)
     assert created.status_code == 201, created.text
     assert {key: created.json()[key] for key in ("patient_id", "staff_id", "diagnosis", "prescription", "evolution")} == {**consultation_payload(patient_id, staff_id)}
-    history = client.get(f"/patients/{patient_id}/consultations", headers=auth(tokens["reader"]))
+    history = client.get(f"/consultations/patients/{patient_id}/consultations", headers=auth(tokens["reader"]))
     assert history.status_code == 200 and len(history.json()) == 1
     assert history.json()[0]["diagnosis"] == "Acute cough"
     db = factory()
@@ -102,8 +102,8 @@ def test_consultation_routes_enforce_read_and_write_permissions(consultation_api
     payload = consultation_payload(patient_id, staff_id)
     assert client.post("/consultations", json=payload).status_code == 401
     assert client.post("/consultations", json=payload, headers=auth(tokens["reader"])).status_code == 403
-    assert client.get(f"/patients/{patient_id}/consultations", headers=auth(tokens["denied"])).status_code == 403
-    assert client.get(f"/patients/{patient_id}/consultations").status_code == 401
+    assert client.get(f"/consultations/patients/{patient_id}/consultations", headers=auth(tokens["denied"])).status_code == 403
+    assert client.get(f"/consultations/patients/{patient_id}/consultations").status_code == 401
     db = factory()
     assert db.scalar(select(func.count()).select_from(Consultation)) == 0
     assert db.scalar(select(func.count()).select_from(AuditEventRecord)) == 0
