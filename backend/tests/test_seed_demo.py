@@ -27,7 +27,14 @@ def test_full_demo_bootstrap_is_repeatable_and_creates_all_accounts() -> None:
     first = bootstrap(db)
     second = bootstrap(db)
 
-    assert first == {"accounts": 4, "staff": 3, "patients": 3, "vitals": 3}
+    assert first == {
+        "accounts": 4,
+        "staff": 3,
+        "patients": 3,
+        "vitals": 3,
+        "appointments": 2,
+        "consultations": 1,
+    }
     assert second == first
     assert db.scalar(select(func.count()).select_from(User)) == 4
     assert db.scalar(select(func.count()).select_from(Staff)) == 3

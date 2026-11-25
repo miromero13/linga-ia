@@ -10,6 +10,8 @@ from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.modules.auth.models import Permission, RefreshSession, Role, User, role_permissions, user_roles
+from app.modules.appointments.models import Appointment
+from app.modules.consultations.models import Consultation
 from app.modules.patients.models import Patient, VitalSign
 from app.modules.staff.models import Staff
 from app.modules.users.service import seed_initial_rbac
@@ -136,6 +138,8 @@ def reset_application_data(db: Session) -> None:
     """Delete all application rows while preserving schema and migrations."""
 
     for table in (
+        Consultation,
+        Appointment,
         VitalSign,
         Patient,
         Staff,
@@ -188,19 +192,73 @@ def seed_staff(db: Session, accounts: dict[str, User]) -> int:
     return len(STAFF_SEED)
 
 
-def seed_patients(db: Session) -> tuple[int, int]:
+def seed_patients(db: Session) -> tuple[int, int, list[Patient]]:
     recorded_at = datetime.now(timezone.utc)
     patients_created = 0
     vitals_created = 0
+    patients: list[Patient] = []
     for data in PATIENT_SEED:
         patient_data = {key: value for key, value in data.items() if key != "vitals"}
         patient = Patient(**patient_data)
         db.add(patient)
         db.flush()
         patients_created += 1
+        patients.append(patient)
         db.add(VitalSign(patient_id=patient.id, recorded_at=recorded_at, **data["vitals"]))
         vitals_created += 1
-    return patients_created, vitals_created
+    return patients_created, vitals_created, patients
+
+
+def seed_clinical_records(
+    db: Session,
+    patients: list[Patient],
+    accounts: dict[str, User],
+) -> tuple[int, int]:
+    physician = db.scalar(select(Staff).where(Staff.user_id == accounts["medico.demo@lingaia.local"].id))
+    if physician is None or len(patients) < 2:
+        raise RuntimeError("Demo clinical records require a physician and two patients.")
+    appointment_times = (
+        datetime(2030, 1, 2, 10, 0, tzinfo=timezone.utc),
+        datetime(2030, 1, 2, 11, 0, tzinfo=timezone.utc),
+    )
+    appointments = [
+        Appointment(
+            patient_id=patient.id,
+            physician_id=physician.id,
+            starts_at=starts_at,
+            reason=reason,
+            status="scheduled",
+        )
+        for patient, starts_at, reason in zip(
+            patients[:2], appointment_times, ("Control de hipertensión", "Control de diabetes"), strict=True
+        )
+    ]
+    db.add_all(appointments)
+    db.flush()
+    for appointment in appointments:
+        record_audit(
+            db,
+            action="appointment_scheduled",
+            resource=f"appointment:{appointment.id}",
+            result="success",
+        )
+    consultation = Consultation(
+        appointment_id=appointments[0].id,
+        patient_id=patients[0].id,
+        staff_id=physician.id,
+        diagnosis="Hipertensión arterial controlada",
+        prescription="Continuar tratamiento indicado y controlar la presión.",
+        evolution="Paciente estable; continuar seguimiento.",
+    )
+    db.add(consultation)
+    db.flush()
+    record_audit(
+        db,
+        action="consultation_created",
+        resource=f"consultation:{consultation.id}",
+        result="success",
+    )
+    return len(appointments), 1
 
 
 def bootstrap(db: Session) -> dict[str, int]:
@@ -210,13 +268,16 @@ def bootstrap(db: Session) -> dict[str, int]:
     seed_initial_rbac(db, commit=False)
     accounts = seed_accounts(db)
     staff_created = seed_staff(db, accounts)
-    patients_created, vitals_created = seed_patients(db)
+    patients_created, vitals_created, patients = seed_patients(db)
+    appointments_created, consultations_created = seed_clinical_records(db, patients, accounts)
     db.commit()
     return {
         "accounts": len(accounts),
         "staff": staff_created,
         "patients": patients_created,
         "vitals": vitals_created,
+        "appointments": appointments_created,
+        "consultations": consultations_created,
     }
 
 
@@ -243,7 +304,8 @@ def main() -> None:
     print(
         "Created: "
         f"{counts['accounts']} accounts, {counts['staff']} staff, "
-        f"{counts['patients']} patients, {counts['vitals']} vital-sign records."
+        f"{counts['patients']} patients, {counts['vitals']} vital-sign records, "
+        f"{counts['appointments']} appointments, {counts['consultations']} consultations."
     )
     print("Demo credentials:")
     for account in DEMO_ACCOUNTS:

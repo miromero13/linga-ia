@@ -5,3 +5,6 @@ def test_physician_role_can_use_translation() -> None:
     assert "translations:use" in DEFAULT_PERMISSIONS
     assert "translations:use" in DEFAULT_ROLES["Physician"]
     assert "translations:use" in DEFAULT_ROLES["Administrator"]
+    assert "consultations:write" in DEFAULT_ROLES["Physician"]
+    assert "appointments:write" in DEFAULT_ROLES["Administrative staff"]
+    assert "reports:read" in DEFAULT_ROLES["Administrator"]

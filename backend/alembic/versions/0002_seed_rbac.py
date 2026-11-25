@@ -30,13 +30,32 @@ PERMISSIONS = {
     "vitals:write": "Record patient vital signs",
     "audit:read": "Read audit events",
     "translations:use": "Use speech recognition and translation",
+    "consultations:read": "Read clinical consultations",
+    "consultations:write": "Create and edit clinical consultations",
+    "appointments:read": "Read appointments",
+    "appointments:write": "Schedule and manage appointments",
+    "reports:read": "Read operational reports",
 }
 
 ROLE_PERMISSIONS = {
     "Administrator": tuple(PERMISSIONS),
-    "Physician": ("patients:read", "vitals:read", "staff:read", "translations:use"),
+    "Physician": (
+        "patients:read",
+        "vitals:read",
+        "staff:read",
+        "translations:use",
+        "consultations:read",
+        "consultations:write",
+        "appointments:read",
+    ),
     "Nurse": ("patients:read", "vitals:read", "vitals:write", "staff:read"),
-    "Administrative staff": ("patients:read", "patients:write", "staff:read"),
+    "Administrative staff": (
+        "patients:read",
+        "patients:write",
+        "staff:read",
+        "appointments:read",
+        "appointments:write",
+    ),
     "Patient": ("patients:read", "vitals:read"),
 }
 
