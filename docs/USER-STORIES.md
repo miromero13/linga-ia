@@ -4,6 +4,32 @@
 
 Convertir el prototipo de LingaIA en un sistema funcional para la atención intercultural en establecimientos de salud, con gestión clínica, traducción entre español y lenguas originarias, expediente bilingüe y despliegue operativo.
 
+## Estado actual de las historias de usuario
+
+| HU | Historia | Estado |
+|---|---|---|
+| HU-01 | Documentar el flujo de atención intercultural | ✅ Lista |
+| HU-02 | Preparar el entorno de trabajo | ⏳ Pendiente: Docker y CI están fuera del alcance local actual |
+| HU-03 | Gestionar usuarios, roles e inicio de sesión | ✅ Lista localmente |
+| HU-04 | Gestionar personal médico | ✅ Lista localmente |
+| HU-05 | Registrar pacientes | ✅ Lista localmente |
+| HU-06 | Registrar signos vitales | ✅ Lista localmente |
+| HU-07 | Transcribir la voz del médico | ✅ Lista localmente |
+| HU-08 | Transcribir la voz en lengua originaria | ⚠️ Parcial: Quechua y Aymara disponibles; Guaraní y WER real pendientes |
+| HU-09 | Traducir al español lo que dice el paciente | ✅ Lista localmente; la línea base chrF++ requiere un dataset consentido |
+| HU-10 | Recibir en su lengua las indicaciones del médico | ⏳ Pendiente |
+| HU-11 | Aplicar un glosario médico validado | ⏳ Pendiente |
+| HU-12 | Escuchar la traducción en audio | ⏳ Pendiente |
+| HU-13 | Guardar la intervención bilingüe | ⏳ Pendiente |
+| HU-14 | Registrar diagnósticos, recetas y evoluciones | ✅ Lista localmente |
+| HU-15 | Programar citas | ✅ Lista localmente; no incluye cuentas de acceso para pacientes |
+| HU-16 | Generar reportes y consultar la bitácora | ✅ Lista localmente |
+| HU-17 | Emitir certificados médicos bilingües | ⏳ Pendiente |
+| HU-18 | Usar el sistema en distintos dispositivos | ✅ Lista localmente |
+| HU-19 | Desplegar el sistema en la nube | ⏳ Pendiente |
+
+> “Lista localmente” significa que la implementación y las verificaciones disponibles en el entorno local pasaron; la verificación independiente de seguridad continúa bloqueada por el guard de autorización.
+
 ## Resumen de sprints
 
 | Sprint | Alcance | Puntos |
