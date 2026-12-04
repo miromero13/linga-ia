@@ -9,7 +9,7 @@ type ContextInfo = { id: string; patient: { id: number; display_name: string }; 
 type CreatedContext = { context: ContextInfo; owner_token: string }
 type Owner = { id: string; token: string; channel: BroadcastChannel; heartbeat: number; pagehide: () => void; popup: Window }
 
-export function TranslatorButton({ patientId, appointmentId, workflow }: { patientId: number; appointmentId?: number; workflow: Workflow }) {
+export function TranslatorButton({ patientId, appointmentId, workflow, formActive }: { patientId: number; appointmentId?: number; workflow: Workflow; formActive: boolean }) {
   const [availability, setAvailability] = useState<Availability | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,7 +18,7 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
   const creating = useRef(false)
   const generation = useRef(0)
   const authStatus = useAuthStore((state) => state.status)
-  const contextReady = Boolean(Number.isInteger(patientId) && patientId > 0 && Number.isInteger(appointmentId) && Number(appointmentId) > 0)
+  const contextReady = Boolean(formActive && Number.isInteger(patientId) && patientId > 0 && Number.isInteger(appointmentId) && Number(appointmentId) > 0)
 
   const revokeOwner = useCallback(() => {
     const current = owner.current
@@ -37,6 +37,7 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
     let active = true
     setAvailability(null)
     setError('')
+    setLoading(false)
     if (!contextReady) return
     const query = new URLSearchParams({ patient_id: String(patientId), appointment_id: String(appointmentId), workflow })
     void apiRequest<Availability>(`/translator/availability?${query}`).then((result) => { if (active) setAvailability(result) }).catch((requestError: unknown) => {
@@ -58,7 +59,7 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
       if (popup && !popup.closed) popup.close()
       popupRef.current = null
     }
-  }, [patientId, appointmentId, workflow, revokeOwner])
+  }, [patientId, appointmentId, workflow, formActive, revokeOwner])
 
   useEffect(() => {
     if (authStatus === 'authenticated') return
@@ -71,7 +72,7 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
   }, [authStatus, revokeOwner])
 
   async function openTranslator() {
-    if (creating.current) return
+    if (!formActive || !contextReady || authStatus !== 'authenticated' || creating.current) return
     if (owner.current && !owner.current.popup.closed) { owner.current.popup.focus(); return }
     if (owner.current) revokeOwner()
     if (typeof BroadcastChannel === 'undefined') { setError('Este navegador no admite la comunicación segura entre pestañas necesaria para Traductor.'); return }
@@ -96,12 +97,11 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
       owner.current = current
       current.heartbeat = window.setInterval(() => {
         void apiRequest<ContextInfo>(`/translator/contexts/${encodeURIComponent(current.id)}/heartbeat`, { method: 'POST', body: JSON.stringify({ owner_token: current.token }) }).catch(() => {
-          channel.postMessage({ type: 'context-lost' })
-          revokeOwner()
+          if (owner.current === current) revokeOwner()
         })
       }, 15_000)
-      channel.addEventListener('message', (event) => { if (event.data?.type === 'translator-closed') revokeOwner() })
-      current.pagehide = () => revokeOwner()
+      channel.addEventListener('message', (event) => { if (event.data?.type === 'translator-closed' && owner.current === current) revokeOwner() })
+      current.pagehide = () => { if (owner.current === current) revokeOwner() }
       window.addEventListener('pagehide', current.pagehide, { once: true })
       popup.location.replace(`/translator/${encodeURIComponent(result.context.id)}`)
     } catch (requestError) {
@@ -111,11 +111,14 @@ export function TranslatorButton({ patientId, appointmentId, workflow }: { patie
       if (popupRef.current === popup) popupRef.current = null
       if (generation.current === requestGeneration) setError(requestError instanceof Error ? requestError.message : 'No se pudo abrir Traductor.')
     } finally {
-      creating.current = false
-      if (generation.current === requestGeneration) setLoading(false)
+      if (generation.current === requestGeneration) {
+        creating.current = false
+        setLoading(false)
+      }
     }
   }
 
+  if (!formActive) return null
   if (!contextReady || availability?.available !== true) {
     if (availability?.reason === 'unknown_language') return <p role="status" className="text-sm text-muted-foreground">Corregí el idioma materno del paciente antes de usar Traductor.</p>
     if (availability?.reason === 'unconfigured') return <div className="space-y-1"><p role="status" className="text-sm text-muted-foreground">Traductor no está disponible en este momento.</p>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</div>
