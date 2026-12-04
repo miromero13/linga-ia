@@ -10,6 +10,7 @@ import { UsersPage } from '@/features/users/pages'
 import { VitalsPage } from '@/features/vitals/pages'
 import { AppointmentsPage } from '@/features/appointments/pages'
 import { AuditPage, ReportsPage } from '@/features/reports/pages'
+import { TranslatorPage } from '@/features/translator/translator-page'
 
 export const router = createBrowserRouter([
   {
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
+      { path: '/translator/:contextId', element: <TranslatorPage /> },
       {
         element: <AppShell />,
         children: [
