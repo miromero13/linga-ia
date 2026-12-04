@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AppShell } from './app-shell'
 import { useAuthStore } from '@/stores/auth-store'
@@ -16,11 +16,26 @@ const matchMedia = () => ({
 })
 
 afterEach(() => {
+  cleanup()
   vi.unstubAllGlobals()
   useAuthStore.getState().clearSession()
 })
 
 describe('responsive app sidebar', () => {
+  it('adds training navigation only for administrators and retains existing links', () => {
+    vi.stubGlobal('matchMedia', matchMedia)
+    const user = { id: 1, email: 'admin@example.com', display_name: 'Admin', status: 'active', roles: ['Administrator'], permissions: ['users:read', 'staff:read', 'reports:read', 'audit:read'] }
+    useAuthStore.setState({ user })
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Traducción IA' })).toHaveAttribute('href', '/admin/translation-training')
+    for (const name of ['Administrativo', 'Personal clínico', 'Reportes', 'Auditoría']) expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    unmount()
+    useAuthStore.setState({ user: { ...user, roles: ['Administrative staff'] } })
+    render(<MemoryRouter><AppShell /></MemoryRouter>)
+    expect(screen.queryByRole('link', { name: 'Traducción IA' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Administrativo' })).toBeInTheDocument()
+  })
+
   it('shows only navigation allowed by the authenticated user permissions', () => {
     vi.stubGlobal('matchMedia', matchMedia)
     useAuthStore.setState({
