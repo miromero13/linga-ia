@@ -43,11 +43,6 @@ def test_full_demo_bootstrap_is_repeatable_and_creates_all_accounts() -> None:
 
     physician = db.scalar(select(User).where(User.email == "medico.demo@lingaia.local"))
     assert physician is not None
-    assert "translations:use" in {
-        permission.key
-        for role in physician.roles
-        for permission in role.permissions
-    }
     assert db.scalar(select(Role).where(Role.name == "Administrator")) is not None
     db.close()
     Base.metadata.drop_all(engine)

@@ -31,7 +31,6 @@ DEFAULT_PERMISSIONS: dict[str, str] = {
     "vitals:read": "Read patient vital signs",
     "vitals:write": "Record patient vital signs",
     "audit:read": "Read audit events",
-    "translations:use": "Use speech recognition and translation",
     "consultations:read": "Read clinical consultations",
     "consultations:write": "Create and edit clinical consultations",
     "appointments:read": "Read appointments",
@@ -48,7 +47,6 @@ DEFAULT_ROLES: dict[str, tuple[str, ...]] = {
     "Physician": (
         "patients:details",
         "vitals:read",
-        "translations:use",
         "consultations:read",
         "consultations:write",
         "appointments:read",

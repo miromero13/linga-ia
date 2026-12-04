@@ -42,3 +42,11 @@ Protected API routes rely on backend permission checks; frontend visibility is n
 ## Verification
 
 This removal stage does not request automated tests. Consult the current task instructions for any specifically authorized verification; do not infer that a historical command or workflow still applies.
+
+## Retired permission migration
+
+Revision `0013_retire_translation_perm` removes only the obsolete translation permission and its role links. The current RBAC catalog no longer seeds it. Historical migrations are retained so existing clinical databases can still advance normally.
+
+Before applying this revision, verify the configured database and current revision, and create a restricted, validated backup of only the targeted permission row and its role-link rows. Never use a clinical database dump for this cleanup. From `backend/`, inspect the revision with `.venv/bin/alembic current`; after the target and prerequisites are established, apply `.venv/bin/alembic upgrade 0013_retire_translation_perm`. Review any earlier pending clinical migrations separately rather than applying them as part of translator retirement.
+
+Automatic downgrade is intentionally blocked: silently restoring default role grants would not preserve customized authorization. Recovery requires an explicit operator action restoring only the backed-up permission and its original role links, followed by an explicitly authorized revision restoration. It must not modify clinical tables or other permissions. Generated package metadata can be rebuilt from `backend/pyproject.toml` during a separately authorized package installation; it is not application source or a saved model.

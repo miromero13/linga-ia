@@ -1,10 +1,7 @@
-from app.modules.users.service import DEFAULT_PERMISSIONS, DEFAULT_ROLES
+from app.modules.users.service import DEFAULT_ROLES
 
 
-def test_physician_role_can_use_translation() -> None:
-    assert "translations:use" in DEFAULT_PERMISSIONS
-    assert "translations:use" in DEFAULT_ROLES["Physician"]
-    assert "translations:use" in DEFAULT_ROLES["Administrator"]
+def test_clinical_role_permissions_preserve_separation() -> None:
     assert "consultations:write" in DEFAULT_ROLES["Physician"]
     assert "vitals:write" not in DEFAULT_ROLES["Administrator"]
     assert "consultations:write" not in DEFAULT_ROLES["Administrator"]
