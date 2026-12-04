@@ -13,6 +13,7 @@ from app.modules.staff import models as staff_models  # noqa: F401
 from app.modules.patients import models as patient_models  # noqa: F401
 from app.modules.appointments import models as appointment_models  # noqa: F401
 from app.modules.consultations import models as consultation_models  # noqa: F401
+from app.modules.translator import models as translator_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

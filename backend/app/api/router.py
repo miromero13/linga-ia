@@ -11,6 +11,7 @@ from ..modules.patients.router import router as patients_router
 from ..modules.reports.router import router as reports_router
 from ..modules.staff.router import router as staff_router
 from ..modules.users.router import router as users_router
+from ..modules.translator.router import router as translator_router
 
 router = APIRouter()
 router.include_router(health_router)
@@ -23,5 +24,6 @@ for module_router in (
     consultations_router,
     reports_router,
     certificates_router,
+    translator_router,
 ):
     router.include_router(module_router)

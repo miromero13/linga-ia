@@ -1,6 +1,6 @@
 """Environment-backed settings for the local LingaIA application."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 
 from cryptography.fernet import Fernet
@@ -10,6 +10,26 @@ load_dotenv()
 
 
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:5173"
+
+
+def _bounded_int(name: str, default: int, minimum: int, maximum: int) -> tuple[int, bool]:
+    raw = os.getenv(name)
+    if raw is None:
+        return default, True
+    try:
+        value = int(raw)
+    except ValueError:
+        return default, False
+    return (value, True) if minimum <= value <= maximum else (default, False)
+
+
+def _safe_provider_setting(name: str, default: str, maximum: int = 80) -> tuple[str, bool]:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default, True
+    value = raw.strip()
+    safe = len(value) <= maximum and all(char.isascii() and (char.isalnum() or char in "._-") for char in value)
+    return (value, True) if safe else (default, False)
 
 
 @dataclass(frozen=True)
@@ -30,6 +50,14 @@ class Settings:
     refresh_token_days: int = 7
     refresh_cookie_name: str = "lingaia_refresh_token"
     secure_cookies: bool = False
+    openai_api_key: str = field(default="", repr=False)
+    openai_realtime_model: str = "gpt-realtime-2.1-mini"
+    openai_realtime_voice: str = "marin"
+    openai_realtime_max_session_seconds: int = 300
+    openai_realtime_idle_timeout_seconds: int = 30
+    translator_context_ttl_seconds: int = 120
+    translator_max_calls_per_minute: int = 6
+    translator_configuration_valid: bool = True
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -53,6 +81,16 @@ class Settings:
             raise ValueError("AUDIT_ENCRYPTION_KEY must be a valid Fernet key.") from exc
         if app_environment in {"staging", "production"} and not secure_cookies:
             raise ValueError("SECURE_COOKIES=true is required outside local development.")
+        max_session, max_session_valid = _bounded_int("OPENAI_REALTIME_MAX_SESSION_SECONDS", 300, 10, 1800)
+        idle_limit, idle_limit_valid = _bounded_int("OPENAI_REALTIME_IDLE_TIMEOUT_SECONDS", 30, 5, 600)
+        context_ttl, context_ttl_valid = _bounded_int("TRANSLATOR_CONTEXT_TTL_SECONDS", 120, 30, 600)
+        call_limit, call_limit_valid = _bounded_int("TRANSLATOR_MAX_CALLS_PER_MINUTE", 6, 1, 60)
+        if idle_limit > max_session:
+            idle_limit_valid = False
+            idle_limit = 30
+        model, model_valid = _safe_provider_setting("OPENAI_REALTIME_MODEL", "gpt-realtime-2.1-mini")
+        voice, voice_valid = _safe_provider_setting("OPENAI_REALTIME_VOICE", "marin")
+        translator_configuration_valid = all((max_session_valid, idle_limit_valid, context_ttl_valid, call_limit_valid, model_valid, voice_valid))
         return cls(
             frontend_origin=frontend_origin or DEFAULT_FRONTEND_ORIGIN,
             app_title=os.getenv("APP_TITLE", cls.app_title).strip() or cls.app_title,
@@ -68,6 +106,14 @@ class Settings:
             refresh_token_days=int(os.getenv("REFRESH_TOKEN_DAYS", str(cls.refresh_token_days))),
             refresh_cookie_name=os.getenv("REFRESH_COOKIE_NAME", cls.refresh_cookie_name).strip() or cls.refresh_cookie_name,
             secure_cookies=secure_cookies,
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+            openai_realtime_model=model,
+            openai_realtime_voice=voice,
+            openai_realtime_max_session_seconds=max_session,
+            openai_realtime_idle_timeout_seconds=idle_limit,
+            translator_context_ttl_seconds=context_ttl,
+            translator_max_calls_per_minute=call_limit,
+            translator_configuration_valid=translator_configuration_valid,
         )
 
 

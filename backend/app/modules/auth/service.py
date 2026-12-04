@@ -133,16 +133,19 @@ def rotate_session(db: Session, raw_refresh_token: str) -> tuple[User, str, str,
     return user, access_token, new_refresh_token, expires_in
 
 
-def revoke_refresh_family(db: Session, raw_refresh_token: str) -> None:
+def revoke_refresh_family(db: Session, raw_refresh_token: str) -> int | None:
     """Revoke every token in the family represented by the cookie token."""
 
     session = db.scalar(
         select(RefreshSession).where(RefreshSession.token_hash == hash_refresh_token(raw_refresh_token))
     )
     if session is not None:
+        actor_id = session.user_id
         db.execute(
             update(RefreshSession)
             .where(RefreshSession.family_id == session.family_id, RefreshSession.revoked_at.is_(None))
             .values(revoked_at=datetime.now(timezone.utc))
         )
         db.commit()
+        return actor_id
+    return None

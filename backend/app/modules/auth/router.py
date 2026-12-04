@@ -111,7 +111,13 @@ def logout(
 
     raw_token = request.cookies.get(settings.refresh_cookie_name)
     if raw_token:
-        revoke_refresh_family(db, raw_token)
+        actor_id = revoke_refresh_family(db, raw_token)
+        if actor_id is not None:
+            # Local import avoids coupling auth module initialization to the
+            # optional translator metadata schema (which may not exist yet).
+            from ..translator.service import revoke_actor_contexts
+
+            revoke_actor_contexts(db, actor_id)
     response.delete_cookie(settings.refresh_cookie_name, path="/auth")
 
 

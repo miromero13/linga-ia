@@ -2,7 +2,7 @@
 
 LingaIA is a clinical application foundation. Its current backend provides authentication and authorization alongside user, staff, patient, vital-sign, appointment, consultation, report, audit, and certificate route modules. The frontend is retained for the clinical workflows that are present in the repository.
 
-There is no current translator or local ASR, translation, or training workflow. A future translator is deferred; this project does not currently provide one.
+The clinical translator backend is implemented as an optional, externally processed OpenAI Realtime WebRTC feature. It is unavailable unless configured and revision `0014_clinical_translator` is applied after `0013_retire_translation_perm`. It stores authorization/call metadata only; do not assume support or quality for any language without speaker validation. Local ASR, translation, and training remain retired.
 
 ## Local development
 
@@ -17,7 +17,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Configure the backend's database, JWT, and audit-encryption settings in your local environment before starting it. JWT secrets must meet the configured minimum length; audit encryption and view keys are required, must differ, and the encryption key must be a valid Fernet key. Staging and production require secure cookies. Do not commit secrets or real environment files.
+Configure the backend's database, JWT, and audit-encryption settings in your local environment before starting it. JWT secrets must meet the configured minimum length; audit encryption and view keys are required, must differ, and the encryption key must be a valid Fernet key. Staging and production require secure cookies. To enable translator negotiation, configure `OPENAI_API_KEY`; optional settings are `OPENAI_REALTIME_MODEL` (default `gpt-realtime-2.1-mini`), `OPENAI_REALTIME_VOICE` (`marin`), `OPENAI_REALTIME_MAX_SESSION_SECONDS` (`300`), `OPENAI_REALTIME_IDLE_TIMEOUT_SECONDS` (`30`), `TRANSLATOR_CONTEXT_TTL_SECONDS` (`120`), and `TRANSLATOR_MAX_CALLS_PER_MINUTE` (`6`). A missing API key or invalid/out-of-range translator setting disables only translator availability; the application uses safe defaults for inactive settings and continues clinical startup. Maximum session is limited to 10–1800 seconds, idle timeout to 5–600 seconds (and no greater than maximum), context lease to 30–600 seconds, and calls to 1–60 per minute. Invalid values are not silently accepted or clamped. Never put secrets in source, logs, or checked-in environment files. Audio is processed externally; translation quality is unverified.
 
 Check the health route:
 
@@ -41,7 +41,7 @@ Protected API routes rely on backend permission checks; frontend visibility is n
 
 ## Verification
 
-This removal stage does not request automated tests. Consult the current task instructions for any specifically authorized verification; do not infer that a historical command or workflow still applies.
+The translator implementation has not yet received parent-run import/schema validation or manual browser/provider verification. No automated tests were requested; consult the current task instructions for authorized validation.
 
 ## Retired permission migration
 
