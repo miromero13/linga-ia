@@ -22,19 +22,15 @@ afterEach(() => {
 })
 
 describe('responsive app sidebar', () => {
-  it('adds training navigation only for administrators and retains existing links', () => {
+  it('retains administrative links only for users with permission', () => {
     vi.stubGlobal('matchMedia', matchMedia)
     const user = { id: 1, email: 'admin@example.com', display_name: 'Admin', status: 'active', roles: ['Administrator'], permissions: ['users:read', 'staff:read', 'reports:read', 'audit:read'] }
     useAuthStore.setState({ user })
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: 'Traducción IA' })).toHaveAttribute('href', '/admin/translation-training')
-    expect(screen.getByRole('link', { name: 'Reconocimiento de voz' })).toHaveAttribute('href', '/admin/asr-training')
     for (const name of ['Administrativo', 'Personal clínico', 'Reportes', 'Auditoría']) expect(screen.getByRole('link', { name })).toBeInTheDocument()
     unmount()
     useAuthStore.setState({ user: { ...user, roles: ['Administrative staff'] } })
     render(<MemoryRouter><AppShell /></MemoryRouter>)
-    expect(screen.queryByRole('link', { name: 'Traducción IA' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Reconocimiento de voz' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Administrativo' })).toBeInTheDocument()
   })
 
@@ -71,7 +67,7 @@ describe('responsive app sidebar', () => {
     expect(screen.getByText('Médico')).toBeInTheDocument()
   })
 
-  it('shows only transcription and appointments for nursing staff', () => {
+  it('shows only home and appointments for nursing staff', () => {
     vi.stubGlobal('matchMedia', matchMedia)
     useAuthStore.setState({
       accessToken: 'token',
@@ -79,7 +75,7 @@ describe('responsive app sidebar', () => {
       user: { id: 2, email: 'nurse@example.com', display_name: 'Nurse', status: 'active', roles: ['Nurse'], permissions: ['patients:read', 'staff:read', 'appointments:read', 'vitals:read', 'vitals:write'] },
     })
     render(<MemoryRouter initialEntries={['/appointments']}><AppShell /></MemoryRouter>)
-    expect(screen.getAllByRole('link', { name: /Transcripción/ }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: /Inicio/ }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('link', { name: /Citas/ }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: /Pacientes/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Personal clínico/ })).not.toBeInTheDocument()
