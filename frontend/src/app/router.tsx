@@ -8,6 +8,7 @@ import { PatientDetailPage } from '@/features/patients/detail-page'
 import { StaffPage } from '@/features/staff/pages'
 import { UsersPage } from '@/features/users/pages'
 import { TrainingPage } from '@/features/training/page'
+import { AsrTrainingPage } from '@/features/asr-training/page'
 import { VitalsPage } from '@/features/vitals/pages'
 import { AppointmentsPage } from '@/features/appointments/pages'
 import { AuditPage, ReportsPage } from '@/features/reports/pages'
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <App /> },
           { path: '/admin/translation-training', element: <TrainingPage /> },
+          { path: '/admin/asr-training', element: <AsrTrainingPage /> },
           {
             element: <PermissionRoute permission="users:read" />,
             children: [{ path: '/admin/users', element: <UsersPage /> }],

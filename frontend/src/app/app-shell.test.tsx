@@ -28,11 +28,13 @@ describe('responsive app sidebar', () => {
     useAuthStore.setState({ user })
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'Traducción IA' })).toHaveAttribute('href', '/admin/translation-training')
+    expect(screen.getByRole('link', { name: 'Reconocimiento de voz' })).toHaveAttribute('href', '/admin/asr-training')
     for (const name of ['Administrativo', 'Personal clínico', 'Reportes', 'Auditoría']) expect(screen.getByRole('link', { name })).toBeInTheDocument()
     unmount()
     useAuthStore.setState({ user: { ...user, roles: ['Administrative staff'] } })
     render(<MemoryRouter><AppShell /></MemoryRouter>)
     expect(screen.queryByRole('link', { name: 'Traducción IA' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Reconocimiento de voz' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Administrativo' })).toBeInTheDocument()
   })
 

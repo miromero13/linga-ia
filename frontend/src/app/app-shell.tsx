@@ -123,7 +123,7 @@ export function AppShell() {
         </SidebarHeader>
         <SidebarContent>
           <SidebarSection label="Atención" items={primaryNavigation} pathname={pathname} />
-          <SidebarSection label="Administración" items={user?.roles.includes('Administrator') ? [...administrationNavigation, { href: '/admin/translation-training', label: 'Traducción IA', icon: FlaskConical }] : administrationNavigation} pathname={pathname} />
+          <SidebarSection label="Administración" items={user?.roles.includes('Administrator') ? [...administrationNavigation, { href: '/admin/translation-training', label: 'Traducción IA', icon: FlaskConical }, { href: '/admin/asr-training', label: 'Reconocimiento de voz', icon: Mic2 }] : administrationNavigation} pathname={pathname} />
         </SidebarContent>
       </Sidebar>
       <SidebarInset>
