@@ -25,19 +25,6 @@ def test_audit_keys_are_required_and_distinct(monkeypatch: pytest.MonkeyPatch) -
         Settings.from_environment()
 
 
-def test_translation_model_settings_are_configurable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-secret-key-with-more-than-32-characters")
-    monkeypatch.setenv("AUDIT_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")
-    monkeypatch.setenv("AUDIT_VIEW_KEY", "different-view-key")
-    monkeypatch.setenv("TRANSLATION_MODEL_ID", "local/test-nllb")
-    monkeypatch.setenv("TRANSLATION_DEVICE", "cpu")
-
-    settings = Settings.from_environment()
-
-    assert settings.translation_model_id == "local/test-nllb"
-    assert settings.translation_device == "cpu"
-
-
 def test_non_local_environments_require_secure_cookies(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JWT_SECRET_KEY", "test-only-secret-key-with-more-than-32-characters")
     monkeypatch.setenv("AUDIT_ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")

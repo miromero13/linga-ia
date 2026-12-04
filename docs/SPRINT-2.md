@@ -1,5 +1,7 @@
 # SPRINT 2 — SPEECH RECOGNITION AND TRANSLATION TO SPANISH
 
+> Retired feature / historical sprint record. The local speech and translation implementation described below is no longer available; these are not current setup instructions.
+
 ## Deliverable
 
 A secured consultation input workflow where the physician can speak Spanish, the patient can speak Quechua, Aymara or Guarani when supported by the selected model, and the physician can review the source transcription and Spanish translation.

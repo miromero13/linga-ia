@@ -1,5 +1,7 @@
 # HISTORIAS DE USUARIO
 
+> Registro histórico: las historias y los estados de traducción, reconocimiento local y entrenamiento quedaron retirados. No describen funcionalidades disponibles actualmente. Consultá `README.md` y `docs/IMPLEMENTATION-PLAN.md` para el alcance vigente.
+
 ## Objetivo
 
 Convertir el prototipo de LingaIA en un sistema funcional para la atención intercultural en establecimientos de salud, con gestión clínica, traducción entre español y lenguas originarias, expediente bilingüe y despliegue operativo.

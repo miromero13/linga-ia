@@ -7,12 +7,14 @@ S1. "Entonces primero retiremos lo necesario pero igual quiero borrar los modelo
 S2. "No quiero pruebas automatizadas"
 S3. "Sí, borrar también las tres cachés"
 S4. "para que pueda usar en la pestana actual lo de agregar signos vitales y el doctor hacer lo de agregar consulta y eso"
+S5. "al final dime como quedara cada .env del backend y del frontend. Solo dimelo por aqui, no lo hagas en el code."
 
 ## Tasks
-T1 | S1,S2,S4 | parent deletion + bounded writer for nondestructive wiring edits | in_progress | Retire local frontend/features/navigation; leave an authenticated neutral home and clinical routes intact | commit: pending
-T2 | S1,S2,S4 | parent deletion + bounded writer for nondestructive wiring/docs edits | pending | Retire local backend endpoints/ML modules/feature-only tests/config/dependencies and current feature docs; preserve migrations, RBAC, audit and clinical records | commit: pending
+T1 | S1,S2,S4 | parent deletion + bounded writer for nondestructive wiring edits | done | Retire local frontend/features/navigation; leave an authenticated neutral home and clinical routes intact | commit: 7c7c1fe
+T2 | S1,S2,S4 | parent deletion + bounded writer for nondestructive wiring/docs edits | in_progress | Retire local backend endpoints/ML modules/feature-only tests/config/dependencies and current feature docs; preserve migrations, RBAC, audit and clinical records | commit: pending
 T3 | S1,S3,S4 | parent only | pending | Delete project training artifacts and three explicitly authorized shared model-cache directories, without backups; record absence and preservation evidence | commit: pending
 T4 | S1-S4 | parent + independent verifier | pending | Observe build/import/route and preservation checks, run no automated tests, reconcile task evidence and memory | commit: pending
+T5 | S1,S5 | excluded by later user instruction | dropped | Do not edit environment files; explain configuration in chat only. Existing sensitive-path denial remains binding, not overridden | commit: not applicable
 
 ## Log
 L1. Original request verbatim: "Entonces primero retiremos lo necesario pero igual quiero borrar los modelos guardados y todo lo que hice a la traduccion y el entrenamiento. Okey?"
@@ -23,3 +25,85 @@ L5. Preflight: clean main at 8ed88df; created chore/remove-local-translation. Pr
 L6. Risk: item 1 (irreversible deletion of trained artifacts), item 3 (shared route/bootstrap/config/navigation wiring), item 5 (retiring optional local-ML dependency declarations). Independent verification is required; no automated tests are authorized. No old correction limit is reset by this removal request. Parent alone performs deletion; bounded writer may only edit explicitly allowed wiring/documentation files, never delete files, data, caches, migrations, dependencies installed in environments, or run maintenance commands.
 L7. Review workload: broad, predominantly deletions of retired feature code. Frontend and backend are separate cohesive work units; neither is split into unusable fragments merely to meet an advisory line budget. No push, PR, merge, package uninstall, live paid API call, or database mutation is authorized.
 L8. T1 implementation: bounded writer changed only App.tsx, app-shell.tsx, router.tsx and obsolete shell-test expectations. Parent removed three retired frontend feature directories, recording-store.ts, App.css and App.test.tsx after checking tracked ownership and absence of untracked additions. Clinical routes/guards and permission filtering unchanged. Frontend build and lint job-16 exit 0; existing lint/chunk warnings remain. Retired frontend-reference scan and git diff --check exit 0. No automated tests executed. Workload: 22 frontend files, 7 insertions and 2,188 deletions.
+L9. Local commit boundary T1: 7c7c1fe, refactor(ui): retire local translation and training screens. Review slice is the retired frontend, predominantly deletions; it exceeds the advisory 400-line budget (2,220 including tracking). Next independent boundary is retired backend plus its setup docs. Delivery strategy remains local feature-branch commits only, no PR/chain/publishing authorization inferred. Source removal is intentionally layer-cohesive, not an assertion that a large deletion fits the advisory budget.
+L10. T2 worker stopped with interaction_required before any edit because the sensitive-path safeguard denied reading backend/.env.example. Parent will not read, edit, delete, or access that file by another tool. T5 isolates this external authorization blocker; other authorized source retirement continues with that path explicitly excluded. This is not permission to bypass the safeguard, retry the denied read, reset correction budgets, or declare complete removal while T5 remains unresolved.
+L11. New user request verbatim: "Ahora haz esta parte, tienes todos mis permisos para hacer y al final dime como quedara cada .env del backend y del frontend. Solo dimelo por aqui, no lo hagas en el code.
+### 1. Botón «Traductor» dentro de la atención
+
+ Lo pondría donde realmente se trabaja con el paciente:
+
+ - En el formulario de signos vitales para enfermería.
+ - En el formulario de consulta para el médico, tanto desde la agenda como desde el detalle del
+   paciente.
+
+ Aparecería únicamente cuando el profesional tenga autorización para atender a ese paciente y su idioma
+ requiera traducción.
+
+ Para pacientes de habla castellana, no aparecería.
+
+ ### 2. Una pestaña separada y vinculada al paciente
+
+ El botón abriría otra pestaña, dejando disponible el formulario clínico original.
+
+ La pestaña mostraría:
+
+ - Identificación mínima del paciente.
+ - Idiomas establecidos.
+ - Controles de micrófono, detención y reproducción.
+ - Estado de la conexión.
+
+ No mostraría marcas, modelos, entrenamiento ni selectores de motor: solamente «Traductor».
+
+ ### 3. Idioma automático y bloqueado
+
+ El servidor tomaría el idioma de la ficha del paciente. Actualmente ese campo es texto libre, así que
+ primero habría que normalizar sus valores para reconocer correctamente «castellano», «quechua»,
+ «aymara», etc.
+
+ No habría selector de idiomas. Para permitir la conversación en ambas direcciones, habría dos
+ controles:
+
+ - Habla el paciente: su idioma → castellano.
+ - Habla el profesional: castellano → idioma del paciente.
+
+ Eso cambia quién habla, no permite cambiar el idioma asignado. Si la ficha tiene un idioma vacío o
+ ambiguo, se pediría corregirla antes.
+
+ ### 4. Acceso condicionado a la atención
+
+ Hoy no existe una sesión clínica que represente «este formulario está abierto». Agregaríamos una
+ autorización temporal vinculada al profesional, paciente y atención.
+
+ El traductor dejaría de funcionar al:
+
+ - Guardar o cancelar el formulario.
+ - Abandonar la atención de ese paciente.
+ - Cerrar sesión o perder permisos.
+ - Cerrar la pestaña clínica original.
+
+ Cambiar de pestaña no lo cancelaría, porque justamente necesitás trabajar en paralelo.
+
+ Usaríamos comunicación entre pestañas para reaccionar rápidamente y validación del servidor con
+ caducidad para cubrir cierres bruscos. No alcanzaría con deshabilitar un botón: también se cerraría la
+ llamada activa.
+
+ ### 5. Voz a voz, sin procesamiento local
+
+ Todo el procesamiento de voz sería mediante la integración que especificaste. El backend controlaría
+ la llamada; el audio viajaría por WebRTC.
+
+ Al detener la intervención, se solicitaría y reproduciría la traducción automáticamente. Audio y texto
+ quedarían temporalmente en memoria, sin incorporarlos a la historia clínica.
+
+ Aunque no haya marcas en la interfaz, el aviso de privacidad debe informar que el audio se procesa
+ externamente. Tampoco daríamos por garantizada la calidad en quechua o aymara sin comprobarla con
+ hablantes.
+
+ Cómo lo comprobaríamos
+
+ Sin agregar pruebas automatizadas, como pedís. Haríamos una verificación manual del recorrido
+ completo: enfermería, consulta médica, idiomas bloqueados, ambas direcciones, permisos, cierre de
+ formularios y pérdida de acceso.
+Hace esto despues de terminar con todo el retiro de la traduccion antigua."
+L12. S5 excludes edits to environment files; T5 is dropped by scope change, not completed or access-authorized. Keep all env-named files untouched and give configuration in chat. Complete removal T1-T4 first; then the separately tracked contextual voice translator is authorized. Broad user permission does not override native safeguards, expand external-path grants, or reset exhausted correction budgets.
+L13. T2 implementation: bounded writer edited seven allowed bootstrap/router/settings/dependency/current-doc files, with all env-named files excluded. Parent deleted local ai modules, translation/asr-training modules, evaluation assets, templates/draft dataset and feature-only backend tests. In mixed health/config test files parent removed retired-feature cases/imports while retaining existing health and security checks; no tests added or executed. Historical mixed sprint/story docs are marked retired rather than treating old instructions as active. compileall succeeded; application import succeeded without reading environment files or connecting to the real database. Initial inspection helper assumed app.routes entries all had .path and failed on FastAPI's lazy _IncludedRouter; corrected only the inspection helper to use public app.openapi(), not application code. Public schema exposes 24 retained clinical/auth/health paths, no retired HTTP paths; no torch/transformers/numpy/soundfile modules loaded. Source comparison against 8ed88df shows no changes to clinical/auth/database/migration modules or clinical frontend features. Active retired-reference scan and git diff --check clean. No old-model corrective implementation cycle was resumed.

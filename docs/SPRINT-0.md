@@ -1,5 +1,7 @@
 # SPRINT 0 — ARCHITECTURE AND FOUNDATION
 
+> Historical sprint record. Local speech recognition, translation and training have been retired. For current setup and architecture, use `README.md` and `docs/ARCHITECTURE.md`.
+
 ## Deliverable
 
 A local project foundation with the approved system architecture, the existing Vite/React frontend prepared for incremental refactoring, a backend modularization plan, and local execution instructions.

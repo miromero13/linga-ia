@@ -1,20 +1,19 @@
-# LINGAIA IMPLEMENTATION PLAN
+# LingaIA implementation plan
 
-Each sprint is an independent deliverable. The work proceeds from architecture and environment initialization to identity, clinical workflows, AI capabilities and production deployment.
+## Current state
 
-| Sprint | Deliverable | Main dependencies |
-|---|---|---|
-| 0 | Architecture, new frontend foundation, backend foundation and CI | Current repository and prototype contracts |
-| 1 | Authentication, RBAC, users, staff, patients and vital signs | Sprint 0 |
-| 2 | Authenticated ASR and translation to Spanish | Sprint 1 permissions and patient/language data |
-| 3 | Patient translation, glossary, TTS and bilingual clinical record | Sprint 2 AI adapters and Sprint 1 clinical identities |
-| 4 | Appointments, reports, certificates, responsive UI and deployment | Sprints 1–3 |
+The current application retains authentication and authorization, users, staff, patients and vital signs, appointments, consultations, reports, audit handling, and certificates. Existing database records and migration history are retained. This plan does not claim that every clinical workflow is complete; refer to the current implementation for available behavior.
 
-## Rules for every sprint
+There is no current translator. Local ASR, translation, model training, and evaluation are retired. A future translator is deferred and has no implementation, API, provider, or model configuration in this plan.
 
-- The backend is authoritative for authentication, authorization, ownership and validation.
-- Every new route has API tests and every new screen has permission and failure-state coverage.
-- Existing prototype behavior is preserved only when it is covered by a regression test and remains part of the approved scope.
-- Clinical writes are transactional and auditable.
-- AI output is provisional until validated by the authorized healthcare professional.
-- A sprint is complete only when its acceptance criteria, tests, documentation and executable deliverable are available.
+## Working principles
+
+- The backend is authoritative for authentication, authorization, ownership, and validation.
+- Preserve existing clinical records, audit handling, and migration history.
+- Handle clinical changes using the existing transactional and audit procedures.
+- Protect credentials, tokens, patient data, and audit contents; never copy sensitive data into development artifacts.
+- Do not treat historical sprint plans or retired feature documentation as active setup instructions.
+
+## Deferred
+
+Future feature planning, deployment, and CI require separate authorization and current implementation review. No translator, ASR, training, or model-evaluation work is scheduled by this document.
