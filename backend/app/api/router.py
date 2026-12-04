@@ -12,6 +12,7 @@ from ..modules.reports.router import router as reports_router
 from ..modules.staff.router import router as staff_router
 from ..modules.translations.router import router as translations_router
 from ..modules.translations.transport import router as translation_transport_router
+from ..modules.translations.training_router import router as translation_training_router
 from ..modules.users.router import router as users_router
 
 router = APIRouter()
@@ -25,6 +26,7 @@ for module_router in (
     consultations_router,
     translations_router,
     translation_transport_router,
+    translation_training_router,
     reports_router,
     certificates_router,
 ):

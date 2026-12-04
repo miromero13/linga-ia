@@ -7,6 +7,7 @@ from threading import Lock
 from typing import Any, Callable, Protocol
 
 from ...core.config import settings
+from .training_store import active_checkpoint
 
 
 DEFAULT_MODEL_ID = "facebook/nllb-200-distilled-600M"
@@ -138,6 +139,8 @@ class TranslationCoordinator:
         translator_factory: Callable[[], TranslationProvider] | None = None,
     ) -> None:
         self._translator_factory = translator_factory or default_translator_factory
+        self._custom_factory = translator_factory is not None
+        self._selection: str | None = None
         self._translator: TranslationProvider | None = None
         self._lock = Lock()
 
@@ -146,8 +149,14 @@ class TranslationCoordinator:
 
     def _translate_sync(self, text: str, language_code: str) -> str:
         with self._lock:
-            if self._translator is None:
-                self._translator = self._translator_factory()
+            # Only Quechua was fine-tuned. Existing Aymara behavior must keep
+            # using the configured base rather than the Quechua checkpoint.
+            active = active_checkpoint() if language_code == "quy" and not self._custom_factory else None
+            selection = active[0] if active else "base"
+            if self._translator is None or selection != self._selection:
+                candidate = NLLBTranslator(model_id=active[1], device=settings.translation_device) if active else self._translator_factory()
+                self._translator = candidate
+                self._selection = selection
             return self._translator.translate(text, language_code)
 
 
