@@ -25,14 +25,15 @@ class LiveASRAdapter(Protocol):
 
 
 def default_adapter_factory() -> LiveASRAdapter:
-    """Construct the local Meta MMS adapter lazily."""
+    """Use trained Quechua Whisper when available; retain lazy MMS fallback."""
 
     from .mms import DEFAULT_MODEL_ID, MMSAdapter
+    from .trained import SwitchingASRAdapter
 
-    return MMSAdapter(
-        model_id=os.getenv("MMS_MODEL", DEFAULT_MODEL_ID),
-        device=os.getenv("MMS_DEVICE", "cpu"),
-    )
+    return SwitchingASRAdapter(lambda: MMSAdapter(
+        model_id=os.getenv('MMS_MODEL', DEFAULT_MODEL_ID),
+        device=os.getenv('MMS_DEVICE', 'cpu'),
+    ))
 
 
 class LiveASRCoordinator:
@@ -92,8 +93,18 @@ class LiveASRCoordinator:
             if self._active_captures > 0:
                 self._active_captures -= 1
 
+    def _refresh_idle(self) -> bool:
+        if self._adapter is None or self._active_captures:
+            return False
+        refresh = getattr(self._adapter, 'refresh', None)
+        if callable(refresh) and refresh():
+            self._loaded_languages.discard('quy')
+            return True
+        return False
+
     def _load_sync(self, language_code: str) -> LiveASRAdapter:
         with self._operation_lock:
+            self._refresh_idle()
             if language_code in self._loaded_languages and self._adapter is not None:
                 return self._adapter
             if self._adapter is None:
@@ -112,6 +123,9 @@ class LiveASRCoordinator:
         with self._operation_lock:
             if self._adapter is None:
                 raise RuntimeError("The live ASR adapter is not loaded.")
+            if self._refresh_idle() and language_code == 'quy':
+                self._adapter.load_languages([language_code])
+                self._loaded_languages.add(language_code)
             return self._adapter.transcribe_pcm(
                 pcm_data,
                 language_code,
