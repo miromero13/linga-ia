@@ -37,7 +37,7 @@ The frontend uses Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Zustand.
 
 ## Administrator datasets
 
-Administrators can import language datasets from CSV UTF-8 files exported from Excel and download a blank CSV template. The interface validates a preview and records a simulated import only; it does not train or ground the clinical translator. `audio_path` is optional metadata and is never fetched. See the [dataset API and CSV contract](docs/DATASETS.md) for backend details.
+Administrators can import language datasets from CSV UTF-8 files exported from Excel and download a blank CSV template. Quechua text pairs guide the clinical translator in both directions without training model weights or replacing translation with an exact stored phrase; a usable Quechua corpus is required, with no general-model fallback when references are missing. Aymara and Guaraní imports remain stored only. `audio_path` is optional metadata and is never fetched or sent to speech providers. See the [dataset API and CSV contract](docs/DATASETS.md) for backend details.
 
 ## Clinical data and security
 

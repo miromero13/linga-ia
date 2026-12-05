@@ -1,9 +1,93 @@
+import csv
+import io
+
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.modules.auth.models import User
+from app.modules.datasets.router import router as datasets_router
 from app.modules.translator.models import TranslatorCall
 from test_translator import headers, translator_api
+
+
+@pytest.fixture(autouse=True)
+def seed_quechua_references(translator_api):
+    client, _, tokens = translator_api
+    client.app.include_router(datasets_router)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["texto_origen", "texto_espanol"])
+    writer.writerow(["Allin p'unchay", "Buenos días"])
+    response = client.post("/datasets", headers=headers(tokens["Administrator"]), json={"language": "qu", "filename": "valid.csv", "csv_text": output.getvalue()})
+    assert response.status_code == 201, response.text
+
+
+def test_reservation_preflight_holds_lock_until_reservation_commit(translator_api, monkeypatch):
+    client, _, tokens = translator_api
+    auth = headers(tokens["Administrator"])
+    context_id = client.post("/translator/contexts", headers=auth, json={"workflow": "standalone", "patient_language": "Quechua"}).json()["context"]["id"]
+    staged_module = __import__("app.modules.translator.staged", fromlist=["active_context"])
+    original = staged_module.active_context
+    snapshots = []
+    attached = []
+
+    def capture(db, *args, **kwargs):
+        context = original(db, *args, **kwargs)
+        if db not in attached:
+            handler = lambda session: snapshots.append(tuple(type(obj).__name__ for obj in session.new))
+            event.listen(db, "before_commit", handler)
+            attached.append((db, handler))
+        return context
+
+    monkeypatch.setattr(staged_module, "active_context", capture)
+    result = client.post(f"/translator/contexts/{context_id}/turns", headers=auth, json={})
+    assert result.status_code == 200, result.text
+    assert len(snapshots) == 1
+    assert snapshots[0].count("TranslatorCall") == 1
+    for db, handler in attached:
+        event.remove(db, "before_commit", handler)
+
+
+def test_process_preflight_holds_turn_lock_until_active_transition_commit(translator_api, monkeypatch):
+    client, _, tokens = translator_api
+    auth = headers(tokens["Administrator"])
+    context_id = client.post("/translator/contexts", headers=auth, json={"workflow": "standalone", "patient_language": "Quechua"}).json()["context"]["id"]
+    turn = client.post(f"/translator/contexts/{context_id}/turns", headers=auth, json={}).json()["turn_id"]
+    staged_module = __import__("app.modules.translator.staged", fromlist=["active_context"])
+    original = staged_module.active_context
+    statuses = []
+    attached = []
+
+    def capture(db, *args, **kwargs):
+        context = original(db, *args, **kwargs)
+        if db not in attached:
+            handler = lambda session: statuses.append(next((row.status for row in session.identity_map.values() if isinstance(row, TranslatorCall) and row.id == turn), "missing"))
+            event.listen(db, "before_commit", handler)
+            attached.append((db, handler))
+        return context
+
+    monkeypatch.setattr(staged_module, "active_context", capture)
+
+    class Response:
+        content = b"mp3"
+        def __init__(self, body): self.body = body
+        def json(self): return self.body
+        def raise_for_status(self): pass
+        def close(self): pass
+
+    def post(url, **kwargs):
+        assert attached[-1][0].in_transaction() is False
+        if url.endswith("/transcriptions"): return Response({"text": "Allin p'unchay"})
+        if url.endswith("/responses"): return Response({"output": [{"type": "message", "content": [{"type": "output_text", "text": "Buenos días"}]}]})
+        return Response({})
+
+    monkeypatch.setattr("app.modules.translator.staged.requests.post", post)
+    result = client.post(f"/translator/contexts/{context_id}/turns/{turn}/process", headers=auth, json={"speaker": "patient", "audio_base64": "d2Vi", "audio_mime_type": "audio/webm"})
+    assert result.status_code == 200, result.text
+    assert statuses and statuses[0] == "active"
+    assert "creating" not in statuses
+    for db, handler in attached:
+        event.remove(db, "before_commit", handler)
 
 
 def test_staged_pipeline_public_contract(translator_api, monkeypatch):
