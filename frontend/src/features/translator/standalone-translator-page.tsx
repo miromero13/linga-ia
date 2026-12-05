@@ -7,12 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TranslatorPage } from './translator-page'
 
-type Language = { code: 'qu' | 'ay' | 'gn'; label: string }
+type Language = { code: 'qu' | 'ay' | 'gn'; label: string; enabled: boolean }
 type CreatedContext = { context: { id: string }; owner_token: string }
 const languages: Language[] = [
-  { code: 'qu', label: 'Quechua' },
-  { code: 'ay', label: 'Aymara' },
-  { code: 'gn', label: 'Guaraní' },
+  { code: 'qu', label: 'Quechua', enabled: true },
+  { code: 'ay', label: 'Aymara', enabled: false },
+  { code: 'gn', label: 'Guaraní', enabled: false },
 ]
 
 export function StandaloneTranslatorPage() {
@@ -87,7 +87,7 @@ function StandaloneTranslator() {
           <Select
             value={language.code}
             onValueChange={(code) => {
-              const selected = languages.find((item) => item.code === code)
+              const selected = languages.find((item) => item.code === code && item.enabled)
               if (selected) setLanguage(selected)
             }}
           >
@@ -96,8 +96,8 @@ function StandaloneTranslator() {
             </SelectTrigger>
             <SelectContent align="end" alignItemWithTrigger={false} className="!w-auto min-w-(--anchor-width)">
               {languages.map((item) => (
-                <SelectItem key={item.code} value={item.code}>
-                  {item.label} ↔ Castellano
+                <SelectItem key={item.code} value={item.code} disabled={!item.enabled}>
+                  {item.label} ↔ Castellano{item.enabled ? '' : ' (Próximamente)'}
                 </SelectItem>
               ))}
             </SelectContent>

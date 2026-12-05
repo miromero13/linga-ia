@@ -13,7 +13,11 @@ import { parseDatasetCsv, templateCsv, type ParsedDatasetCsv } from './csv'
 
 type Dataset = { id: number; name: string; language: string; phrase_count: number; word_count: number; status: string; created_at: string }
 type DatasetList = { items: Dataset[] }
-const languages = [{ code: 'qu', label: 'Quechua' }, { code: 'gn', label: 'Guaraní' }, { code: 'ay', label: 'Aymara' }]
+const languages = [
+  { code: 'qu', label: 'Quechua', enabled: true },
+  { code: 'gn', label: 'Guaraní', enabled: false },
+  { code: 'ay', label: 'Aymara', enabled: false },
+]
 const inputClass = 'mt-1 min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
 
 export function DatasetAdminRoute() {
@@ -136,7 +140,7 @@ export function DatasetsPage() {
     {loading ? <p role="status" className="text-muted-foreground">Cargando datasets…</p> : !listError && items.length === 0 ? <section className="rounded-xl border border-border bg-card p-6"><h2 className="font-semibold">Todavía no hay datasets.</h2><p className="mt-1 text-sm text-muted-foreground">Creá un dataset para importar pares de texto.</p></section> : !listError && <div className="rounded-xl border border-border bg-card"><Table><TableHeader><TableRow>{['Nombre', 'Idioma', 'Frases', 'Palabras', 'Estado', 'Fecha'].map((heading) => <TableHead key={heading}>{heading}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map((item) => <TableRow key={item.id}><TableCell className="max-w-64 whitespace-normal font-medium">{item.name}</TableCell><TableCell>{languageName(item.language)}</TableCell><TableCell>{item.phrase_count}</TableCell><TableCell>{item.word_count}</TableCell><TableCell>{item.status === 'simulated' ? 'Simulación completada' : item.status}</TableCell><TableCell>{new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(item.created_at))}</TableCell></TableRow>)}</TableBody></Table></div>}
     <Dialog open={open} onOpenChange={(nextOpen) => resetDialog(nextOpen)}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Crear dataset</DialogTitle><DialogDescription>Importación CSV y simulación; no se ejecuta entrenamiento de un modelo.</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={submit}>
-        <div className="space-y-1"><label htmlFor="dataset-language" className="block text-sm font-medium">Idioma</label><Select value={language} onValueChange={(value) => { if (value) setLanguage(value) }}><SelectTrigger id="dataset-language" aria-label="Idioma" disabled={working || fileLoading} className={`${inputClass} mt-0 flex items-center justify-between h-10`}><SelectValue>{languageName(language)}</SelectValue></SelectTrigger><SelectContent>{languages.map((option) => <SelectItem key={option.code} value={option.code}>{option.label}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><label htmlFor="dataset-language" className="block text-sm font-medium">Idioma</label><Select value={language} onValueChange={(value) => { if (value && languages.some((option) => option.code === value && option.enabled)) setLanguage(value) }}><SelectTrigger id="dataset-language" aria-label="Idioma" disabled={working || fileLoading} className={`${inputClass} mt-0 flex items-center justify-between h-10`}><SelectValue>{languageName(language)}</SelectValue></SelectTrigger><SelectContent>{languages.map((option) => <SelectItem key={option.code} value={option.code} disabled={!option.enabled}>{option.enabled ? option.label : `${option.label} (Próximamente)`}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-2">
           <span className="block text-sm font-medium">Archivo CSV</span>
           <input ref={fileInput} aria-label="Archivo CSV" className="sr-only" type="file" accept=".csv,text/csv" onChange={chooseFile} disabled={working || fileLoading} />
