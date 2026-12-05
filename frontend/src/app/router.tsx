@@ -9,7 +9,7 @@ import { StaffPage } from '@/features/staff/pages'
 import { UsersPage } from '@/features/users/pages'
 import { VitalsPage } from '@/features/vitals/pages'
 import { AppointmentsPage } from '@/features/appointments/pages'
-import { AuditPage, ReportsPage } from '@/features/reports/pages'
+import { AuditPage } from '@/features/reports/pages'
 import { TranslatorPage } from '@/features/translator/translator-page'
 import { StandaloneTranslatorPage } from '@/features/translator/standalone-translator-page'
 import { DatasetAdminRoute, DatasetsPage } from '@/features/datasets/datasets-page'
@@ -56,10 +56,6 @@ export const router = createBrowserRouter([
           {
             element: <PermissionRoute permission="appointments:read" />,
             children: [{ path: '/appointments', element: <AppointmentsPage /> }],
-          },
-          {
-            element: <PermissionRoute permission="reports:read" />,
-            children: [{ path: '/reports', element: <ReportsPage /> }],
           },
           {
             element: <PermissionRoute permission="audit:read" />,

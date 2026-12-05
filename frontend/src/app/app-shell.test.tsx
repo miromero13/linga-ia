@@ -27,7 +27,8 @@ describe('responsive app sidebar', () => {
     const user = { id: 1, email: 'admin@example.com', display_name: 'Admin', status: 'active', roles: ['Administrator'], permissions: ['users:read', 'staff:read', 'reports:read', 'audit:read'] }
     useAuthStore.setState({ user })
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>)
-    for (const name of ['Administrativo', 'Personal clínico', 'Reportes', 'Auditoría', 'Traductor', 'Datasets']) expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    for (const name of ['Administrativo', 'Personal clínico', 'Auditoría', 'Traductor', 'Datasets']) expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument()
     unmount()
     useAuthStore.setState({ user: { ...user, roles: ['Administrative staff'] } })
     render(<MemoryRouter><AppShell /></MemoryRouter>)

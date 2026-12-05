@@ -1,7 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
-  BarChart3,
   CalendarDays,
   Database,
   FileText,
@@ -65,7 +64,6 @@ const roleLabels: Record<string, string> = {
 const administrationNavigation: NavigationItem[] = [
   { href: '/admin/users', label: 'Administrativo', icon: Users, permission: 'users:read' },
   { href: '/staff', label: 'Personal clínico', icon: FileText, permission: 'staff:read' },
-  { href: '/reports', label: 'Reportes', icon: BarChart3, permission: 'reports:read' },
   { href: '/audit', label: 'Auditoría', icon: ShieldCheck, permission: 'audit:read' },
 ]
 
