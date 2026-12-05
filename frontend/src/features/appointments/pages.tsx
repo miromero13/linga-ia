@@ -70,7 +70,6 @@ export function AppointmentsPage() {
     try {
       const items = await apiRequest<Appointment[]>('/appointments')
       setAppointments(items)
-      if (items[0]) setSelectedDate((current) => current ?? startOfDay(appointmentDate(items[0])))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar las citas.')
     }
