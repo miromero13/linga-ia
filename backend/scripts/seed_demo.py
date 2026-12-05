@@ -1,5 +1,6 @@
 """Reset and seed the complete local LingaIA demonstration environment."""
 
+import argparse
 from datetime import date, datetime, timezone
 
 from sqlalchemy import delete, select
@@ -269,16 +270,25 @@ def bootstrap(db: Session) -> dict[str, int]:
     }
 
 
-def assert_local_database() -> None:
+def assert_local_database(*, allow_remote: bool = False) -> None:
+    if allow_remote:
+        return
     hostname = make_url(settings.database_url).host
     if hostname not in {"localhost", "127.0.0.1", "::1"}:
         raise RuntimeError(
-            "Refusing to reset a non-local database. Set DATABASE_URL to a local PostgreSQL host."
+            "Refusing to reset a non-local database. Pass --allow-remote to confirm seeding a remote database."
         )
 
 
-def main() -> None:
-    assert_local_database()
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Reset and seed LingaIA demo data.")
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="Allow running the destructive reset/seed against a non-local DATABASE_URL.",
+    )
+    args = parser.parse_args(argv)
+    assert_local_database(allow_remote=args.allow_remote)
     db = SessionLocal()
     try:
         counts = bootstrap(db)

@@ -100,6 +100,7 @@ class Settings:
         translation_model, translation_valid = _safe_provider_setting("OPENAI_TRANSLATION_MODEL", "gpt-6-luna")
         speech_model, speech_valid = _safe_provider_setting("OPENAI_SPEECH_MODEL", "gpt-4o-mini-tts")
         speech_voice, speech_voice_valid = _safe_provider_setting("OPENAI_SPEECH_VOICE", "marin")
+        default_audit_path = "/tmp/audit.enc" if os.getenv("VERCEL") else cls.audit_storage_path
         return cls(
             frontend_origin=frontend_origin or DEFAULT_FRONTEND_ORIGIN,
             app_title=os.getenv("APP_TITLE", cls.app_title).strip() or cls.app_title,
@@ -108,7 +109,7 @@ class Settings:
             jwt_secret_key=jwt_secret_key,
             audit_encryption_key=audit_encryption_key,
             audit_view_key=audit_view_key,
-            audit_storage_path=os.getenv("AUDIT_STORAGE_PATH", cls.audit_storage_path).strip() or cls.audit_storage_path,
+            audit_storage_path=os.getenv("AUDIT_STORAGE_PATH", default_audit_path).strip() or default_audit_path,
             jwt_issuer=os.getenv("JWT_ISSUER", cls.jwt_issuer).strip() or cls.jwt_issuer,
             jwt_audience=os.getenv("JWT_AUDIENCE", cls.jwt_audience).strip() or cls.jwt_audience,
             access_token_minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", str(cls.access_token_minutes))),

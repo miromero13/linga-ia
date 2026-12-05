@@ -35,15 +35,28 @@ def serialize_user(user: User) -> AuthUser:
     )
 
 
+def _refresh_cookie_samesite() -> str:
+    return "none" if settings.secure_cookies else "lax"
+
+
 def set_refresh_cookie(response: Response, refresh_token: str) -> None:
     response.set_cookie(
         key=settings.refresh_cookie_name,
         value=refresh_token,
         httponly=True,
         secure=settings.secure_cookies,
-        samesite="lax",
+        samesite=_refresh_cookie_samesite(),
         max_age=settings.refresh_token_days * 24 * 60 * 60,
         path="/auth",
+    )
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        settings.refresh_cookie_name,
+        path="/auth",
+        secure=settings.secure_cookies,
+        samesite=_refresh_cookie_samesite(),
     )
 
 
@@ -90,7 +103,7 @@ def refresh(
             status_code=status.HTTP_401_UNAUTHORIZED,
             content={"detail": "Invalid refresh session."},
         )
-        invalid_response.delete_cookie(settings.refresh_cookie_name, path="/auth")
+        clear_refresh_cookie(invalid_response)
         return invalid_response
 
     set_refresh_cookie(response, refresh_token)
@@ -118,7 +131,7 @@ def logout(
             from ..translator.service import revoke_actor_contexts
 
             revoke_actor_contexts(db, actor_id)
-    response.delete_cookie(settings.refresh_cookie_name, path="/auth")
+    clear_refresh_cookie(response)
 
 
 @router.get("/me", response_model=CurrentUserResponse)
