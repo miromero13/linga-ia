@@ -12,6 +12,7 @@ import { AppointmentsPage } from '@/features/appointments/pages'
 import { AuditPage, ReportsPage } from '@/features/reports/pages'
 import { TranslatorPage } from '@/features/translator/translator-page'
 import { StandaloneTranslatorPage } from '@/features/translator/standalone-translator-page'
+import { DatasetAdminRoute, DatasetsPage } from '@/features/datasets/datasets-page'
 
 export const router = createBrowserRouter([
   {
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <App /> },
           { path: '/translator', element: <StandaloneTranslatorPage /> },
+          { element: <DatasetAdminRoute />, children: [{ path: '/datasets', element: <DatasetsPage /> }] },
           {
             element: <PermissionRoute permission="users:read" />,
             children: [{ path: '/admin/users', element: <UsersPage /> }],

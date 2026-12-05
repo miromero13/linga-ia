@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   BarChart3,
   CalendarDays,
+  Database,
   FileText,
   LayoutDashboard,
   Languages,
@@ -48,6 +49,7 @@ const primaryNavigation: NavigationItem[] = [
   { href: '/appointments', label: 'Citas', icon: CalendarDays, permission: 'appointments:read' },
   { href: '/patients', label: 'Pacientes', icon: UserRound, permission: 'patients:read' },
   { href: '/translator', label: 'Traductor', icon: Languages, role: 'translator' },
+  { href: '/datasets', label: 'Datasets', icon: Database, role: 'Administrator' },
 ]
 
 const EMPTY_PERMISSIONS: string[] = []
