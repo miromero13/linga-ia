@@ -5,6 +5,7 @@ import {
   CalendarDays,
   FileText,
   LayoutDashboard,
+  Languages,
   LogOut,
   ShieldCheck,
   UserRound,
@@ -39,12 +40,14 @@ type NavigationItem = {
   label: string
   icon: LucideIcon
   permission?: string
+  role?: string
 }
 
 const primaryNavigation: NavigationItem[] = [
   { href: '/', label: 'Inicio', icon: LayoutDashboard },
   { href: '/appointments', label: 'Citas', icon: CalendarDays, permission: 'appointments:read' },
   { href: '/patients', label: 'Pacientes', icon: UserRound, permission: 'patients:read' },
+  { href: '/translator', label: 'Traductor', icon: Languages, role: 'translator' },
 ]
 
 const EMPTY_PERMISSIONS: string[] = []
@@ -67,7 +70,7 @@ const administrationNavigation: NavigationItem[] = [
 function visibleNavigationItems(items: NavigationItem[], user: ReturnType<typeof useAuthStore.getState>['user']) {
   const permissions = user?.permissions ?? EMPTY_PERMISSIONS
   const isClinicalStaff = user?.roles.some((role) => role === 'Physician' || role === 'Nurse') ?? false
-  return items.filter((item) => (!item.permission || permissions.includes(item.permission)) && !(isClinicalStaff && (item.href === '/patients' || item.href === '/staff')))
+  return items.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.role || (item.role === 'translator' ? user?.roles.some((role) => role === 'Administrative staff' || role === 'Administrator') : user?.roles.includes(item.role))) && !(isClinicalStaff && (item.href === '/patients' || item.href === '/staff')))
 }
 
 function SidebarNavigation({ items, pathname }: { items: NavigationItem[]; pathname: string }) {

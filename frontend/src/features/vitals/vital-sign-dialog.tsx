@@ -98,8 +98,8 @@ export function VitalSignDialog({ open, onOpenChange, patientId, patientName, ap
           <DialogTitle>Agregar signos vitales</DialogTitle>
           <DialogDescription>{patientName}. Puede haber varias mediciones en la misma fecha.</DialogDescription>
         </DialogHeader>
-        {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
         {appointmentId && <TranslatorButton patientId={patientId} appointmentId={appointmentId} workflow="vitals" formActive={open} />}
+        {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={record}>
           <label className="block sm:col-span-2">Fecha y hora de la medición<DateTimePickerField value={form.recorded_at} onChange={(value) => setForm((current) => ({ ...current, recorded_at: value }))} placeholder="Seleccioná fecha y hora" /></label>
           <label>Temperatura (°C)<input className={inputClass} type="number" min="25" max="45" step="0.1" required value={form.temperature_c} onChange={set('temperature_c')} /></label>

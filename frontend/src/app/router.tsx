@@ -11,6 +11,7 @@ import { VitalsPage } from '@/features/vitals/pages'
 import { AppointmentsPage } from '@/features/appointments/pages'
 import { AuditPage, ReportsPage } from '@/features/reports/pages'
 import { TranslatorPage } from '@/features/translator/translator-page'
+import { StandaloneTranslatorPage } from '@/features/translator/standalone-translator-page'
 
 export const router = createBrowserRouter([
   {
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <App /> },
+          { path: '/translator', element: <StandaloneTranslatorPage /> },
           {
             element: <PermissionRoute permission="users:read" />,
             children: [{ path: '/admin/users', element: <UsersPage /> }],

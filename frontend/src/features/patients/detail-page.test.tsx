@@ -28,6 +28,9 @@ describe('patient detail workflow', () => {
       if (path === '/appointments?patient_id=2') return [appointment] as never
       if (path === '/staff') return { items: [{ id: 3, full_name: 'Dr. One' }] } as never
       if (path === '/consultations' && init?.method === 'POST') return { ...consultation, id: 5, diagnosis: 'Nuevo diagnóstico' } as never
+      if (path.startsWith('/translator/availability')) return { available: true, reason: null } as never
+      if (path === '/translator/contexts' && init?.method === 'POST') return { context: { id: 'ctx-detail' }, owner_token: 'volatile' } as never
+      if (path === '/translator/contexts/ctx-detail') return { id: 'ctx-detail', patient: { id: 2, display_name: 'Ana Patient' }, patient_language: { code: 'qu', label: 'Quechua' }, professional_language: { code: 'es-BO', label: 'Castellano' }, expires_at: '', lease_seconds: 120 } as never
       return [] as never
     })
 
@@ -42,10 +45,13 @@ describe('patient detail workflow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Crear consulta' }))
     const dialog = screen.getByRole('dialog', { name: 'Crear consulta' })
+    expect(await within(dialog).findByRole('button', { name: 'Grabar' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Quién habla' })).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText('Diagnóstico'), { target: { value: 'Nuevo diagnóstico' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar consulta' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Crear consulta' })).not.toBeInTheDocument())
     expect(navigate).toHaveBeenCalledWith('/appointments')
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/translator/contexts/ctx-detail/revoke', expect.objectContaining({ method: 'POST' })))
     expect(apiRequest).toHaveBeenCalledWith('/consultations', expect.objectContaining({ method: 'POST', body: expect.stringContaining('"patient_id":2') }))
   })
 
