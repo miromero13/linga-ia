@@ -47,3 +47,7 @@ backend/data/
 # Local Pi runtime state
 .atl/
 .pi/
+
+# Playwright artifacts
+playwright-report/
+test-results/
