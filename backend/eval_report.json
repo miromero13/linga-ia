@@ -1,0 +1,70 @@
+{
+  "timestamp": "2026-12-05T06:01:22.332969+00:00",
+  "dry_run": false,
+  "mode": "translation",
+  "language": "qu",
+  "direction": "Castellano -> Quechua",
+  "models": {
+    "transcription": "gpt-transcribe",
+    "translation": "gpt-6-luna"
+  },
+  "use_references": true,
+  "leave_one_out": true,
+  "total_rows": 5,
+  "rows_with_audio": 0,
+  "metrics": {
+    "wer": null,
+    "wer_edits": 0,
+    "wer_reference_words": 0,
+    "chrf_pp": 41.52,
+    "chrf_precision": 38.73,
+    "chrf_recall": 42.28
+  },
+  "items": [
+    {
+      "index": 1,
+      "source_reference": "Tengo dolor en la boca del estómago.",
+      "target_reference": "Wiksa sunquypi nanawan.",
+      "audio_found": false,
+      "references_used": 4,
+      "translation_hypothesis": "Wiksaypa patan nanawan.",
+      "chrf_pp": 37.99
+    },
+    {
+      "index": 2,
+      "source_reference": "Me duele la cintura cuando camino.",
+      "target_reference": "Purisqaypi wiqawniy nanawan.",
+      "audio_found": false,
+      "references_used": 4,
+      "translation_hypothesis": "Puriykachaspaymi chumpiymanta nanawan.",
+      "chrf_pp": 30.2
+    },
+    {
+      "index": 3,
+      "source_reference": "Siento calor en todo el cuerpo.",
+      "target_reference": "Tukuy ukhuypi ruphayta musyani.",
+      "audio_found": false,
+      "references_used": 4,
+      "translation_hypothesis": "Tukuy cuerpoypi rupayta musyani.",
+      "chrf_pp": 51.13
+    },
+    {
+      "index": 4,
+      "source_reference": "Tengo la nariz tapada.",
+      "target_reference": "Sinqay hunt'asqa kashan.",
+      "audio_found": false,
+      "references_used": 4,
+      "translation_hypothesis": "Sinqaymi wisq’asqa kashan.",
+      "chrf_pp": 48.37
+    },
+    {
+      "index": 5,
+      "source_reference": "Me pican mucho los ojos.",
+      "target_reference": "Ñawiykuna anchatapuni siqsiwan.",
+      "audio_found": false,
+      "references_used": 4,
+      "translation_hypothesis": "Ñawiykunata ancha siqsichkan.",
+      "chrf_pp": 39.6
+    }
+  ]
+}
