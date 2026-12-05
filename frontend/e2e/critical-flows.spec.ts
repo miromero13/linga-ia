@@ -117,7 +117,7 @@ test.describe('LingaIA E2E — Flujos críticos', () => {
     await dialog.getByLabel('Apellido').fill('Mamani')
     await dialog.getByLabel('Sexo').fill('Femenino')
     await dialog.getByLabel('Origen').fill('Cochabamba')
-    await dialog.getByLabel('Lengua materna').fill('Quechua')
+    await expect(dialog.getByRole('combobox', { name: 'Lengua materna' })).toContainText('Quechua')
     await dialog.getByRole('button', { name: 'Crear paciente' }).click()
 
     await expect(dialog.getByRole('alert')).toContainText('Seleccioná la fecha de nacimiento.')
@@ -219,8 +219,7 @@ test.describe('LingaIA E2E — Flujos críticos', () => {
     await expect.poll(() => requestedLanguages).toContain('qu')
 
     await page.locator('#standalone-language').click()
-    await page.getByRole('option', { name: /Aymara ↔ Castellano/i }).click()
-
-    await expect.poll(() => requestedLanguages).toContain('ay')
+    await expect(page.getByRole('option', { name: /Aymara ↔ Castellano/i })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('option', { name: /Guaraní ↔ Castellano/i })).toHaveAttribute('aria-disabled', 'true')
   })
 })
