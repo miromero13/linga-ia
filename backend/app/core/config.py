@@ -58,6 +58,11 @@ class Settings:
     translator_context_ttl_seconds: int = 120
     translator_max_calls_per_minute: int = 6
     translator_configuration_valid: bool = True
+    openai_transcription_model: str = "gpt-transcribe"
+    openai_translation_model: str = "gpt-6-luna"
+    openai_speech_model: str = "gpt-4o-mini-tts"
+    openai_speech_voice: str = "marin"
+    pipeline_configuration_valid: bool = True
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -91,6 +96,10 @@ class Settings:
         model, model_valid = _safe_provider_setting("OPENAI_REALTIME_MODEL", "gpt-realtime-2.1-mini")
         voice, voice_valid = _safe_provider_setting("OPENAI_REALTIME_VOICE", "marin")
         translator_configuration_valid = all((max_session_valid, idle_limit_valid, context_ttl_valid, call_limit_valid, model_valid, voice_valid))
+        transcription_model, transcription_valid = _safe_provider_setting("OPENAI_TRANSCRIPTION_MODEL", "gpt-transcribe")
+        translation_model, translation_valid = _safe_provider_setting("OPENAI_TRANSLATION_MODEL", "gpt-6-luna")
+        speech_model, speech_valid = _safe_provider_setting("OPENAI_SPEECH_MODEL", "gpt-4o-mini-tts")
+        speech_voice, speech_voice_valid = _safe_provider_setting("OPENAI_SPEECH_VOICE", "marin")
         return cls(
             frontend_origin=frontend_origin or DEFAULT_FRONTEND_ORIGIN,
             app_title=os.getenv("APP_TITLE", cls.app_title).strip() or cls.app_title,
@@ -114,6 +123,11 @@ class Settings:
             translator_context_ttl_seconds=context_ttl,
             translator_max_calls_per_minute=call_limit,
             translator_configuration_valid=translator_configuration_valid,
+            openai_transcription_model=transcription_model,
+            openai_translation_model=translation_model,
+            openai_speech_model=speech_model,
+            openai_speech_voice=speech_voice,
+            pipeline_configuration_valid=all((transcription_valid, translation_valid, speech_valid, speech_voice_valid)),
         )
 
 

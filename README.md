@@ -35,13 +35,17 @@ npm run dev
 
 The frontend uses Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Zustand. Shared UI components are under `frontend/src/components/ui/`.
 
+## Administrator datasets
+
+Administrators can import language datasets from CSV UTF-8 files exported from Excel and download a blank CSV template. The interface validates a preview and records a simulated import only; it does not train or ground the clinical translator. `audio_path` is optional metadata and is never fetched. See the [dataset API and CSV contract](docs/DATASETS.md) for backend details.
+
 ## Clinical data and security
 
 Protected API routes rely on backend permission checks; frontend visibility is not an authorization control. Clinical records and audit data are not disposable development artifacts. Do not access, copy, or expose patient information, audit contents, credentials, or tokens when working on the project. Existing clinical modules, authentication, audit handling, database records, and migration history are retained.
 
 ## Verification
 
-The translator implementation has not yet received parent-run import/schema validation or manual browser/provider verification. No automated tests were requested; consult the current task instructions for authorized validation.
+The translator appears inline below eligible vital-sign and consultation form headers when the server authorizes the patient and language. Select the speaker's language and use the single Grabar/Detener control; translation playback starts automatically when available. Audio is processed externally, and browser microphone permission is required. Availability, server authorization, and audio quality are not guaranteed; no manual browser/provider verification is implied by automated tests.
 
 ## Retired permission migration
 

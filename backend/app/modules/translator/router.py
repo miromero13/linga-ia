@@ -308,3 +308,8 @@ def close_call(context_id: str, call_id: str, payload: ActivityRequest, db: Sess
     db.commit()
     if not call.close_confirmed:
         raise HTTPException(503, "Call closure could not be confirmed.")
+
+
+from .staged import router as staged_router
+
+router.include_router(staged_router)
