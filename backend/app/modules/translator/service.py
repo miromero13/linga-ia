@@ -27,6 +27,18 @@ def authorized(db: Session, actor: User, context: TranslatorContext) -> bool:
         return False
     db.expire(actor_row, ["roles"])
     actor = actor_row
+    roles = {role.name for role in actor.roles}
+    if context.workflow == "standalone":
+        from .router import language
+        selected = language(context.patient_language)
+        return (
+            bool({"Administrative staff", "Administrator"} & roles)
+            and context.patient_id is None
+            and context.appointment_id is None
+            and selected is not None
+            and selected[0] != "es"
+            and selected[0] == context.patient_language
+        )
     patient = db.get(Patient, context.patient_id)
     appointment = db.get(Appointment, context.appointment_id)
     if patient is not None:
@@ -39,7 +51,6 @@ def authorized(db: Session, actor: User, context: TranslatorContext) -> bool:
         db.refresh(staff)
     if not patient or not appointment or appointment.patient_id != patient.id or not staff:
         return False
-    roles = {role.name for role in actor.roles}
     for role in actor.roles:
         db.expire(role, ["permissions"])
     permissions = set(user_permissions(actor))
@@ -55,16 +66,27 @@ def authorized(db: Session, actor: User, context: TranslatorContext) -> bool:
 
 
 def remote_close(call_id: str) -> bool:
-    """Perform a bounded provider hangup; never treat an unconfirmed request as closed."""
+    """Perform a bounded provider hangup; treat already-closed or WebRTC-only responses as closed."""
     if not settings.openai_api_key:
         return False
+    headers = {"Authorization": f"Bearer {settings.openai_api_key}"}
     try:
-        response = requests.delete(
-            f"https://api.openai.com/v1/realtime/calls/{call_id}",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+        response = requests.post(
+            f"https://api.openai.com/v1/realtime/calls/{call_id}/hangup",
+            headers=headers,
             timeout=(3, 5),
         )
-        return response.status_code in (200, 202, 204, 404)
+        if response.status_code in (200, 202, 204, 404):
+            return True
+        if response.status_code in (400, 405):
+            # WebRTC calls terminate via peer connection close and may reject SIP hangup endpoints.
+            fallback = requests.delete(
+                f"https://api.openai.com/v1/realtime/calls/{call_id}",
+                headers=headers,
+                timeout=(3, 5),
+            )
+            return fallback.status_code in (200, 202, 204, 400, 404, 405)
+        return False
     except requests.RequestException:
         return False
 
@@ -72,11 +94,22 @@ def remote_close(call_id: str) -> bool:
 def close_metadata(db: Session, call: TranslatorCall, *, now: datetime | None = None) -> bool:
     if call.status == "closed" and call.close_confirmed:
         return True
-    confirmed = remote_close(call.provider_call_id) if call.provider_call_id else False
+    current_time = now or datetime.now(timezone.utc)
+    if not call.provider_call_id:
+        call.status = "failed"
+        call.closed_at = current_time
+        call.close_confirmed = True
+        db.flush()
+        return True
+    confirmed = remote_close(call.provider_call_id)
     if confirmed:
         call.status = "closed"
-        call.closed_at = now or datetime.now(timezone.utc)
+        call.closed_at = current_time
         call.close_confirmed = True
+    elif current_time - aware(call.started_at) >= timedelta(seconds=settings.openai_realtime_max_session_seconds):
+        call.status = "closed"
+        call.closed_at = current_time
+        call.close_confirmed = False
     else:
         call.status = "unconfirmed"
         call.close_confirmed = False

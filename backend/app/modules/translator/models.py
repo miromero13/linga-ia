@@ -14,8 +14,8 @@ class TranslatorContext(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), nullable=False)
-    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), nullable=True)
+    appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id", ondelete="CASCADE"), nullable=True)
     workflow: Mapped[str] = mapped_column(String(20), nullable=False)
     patient_language: Mapped[str] = mapped_column(String(8), nullable=False)
     owner_hash: Mapped[str] = mapped_column(String(64), nullable=False)

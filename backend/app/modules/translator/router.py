@@ -24,7 +24,7 @@ from ..auth.service import user_permissions
 from ..patients.models import Patient
 from ..staff.models import Staff
 from .models import TranslatorCall, TranslatorContext
-from .service import authorized as context_authorized, close_context_calls, close_metadata, record_provider_cleanup
+from .service import authorized as context_authorized, aware, close_context_calls, close_metadata, record_provider_cleanup
 
 router = APIRouter(prefix="/translator", tags=["translator"])
 
@@ -66,9 +66,10 @@ def authorized(db: Session, actor: User, patient_id: int, appointment_id: int, w
 
 class ContextRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    patient_id: int = Field(gt=0)
-    appointment_id: int = Field(gt=0)
-    workflow: str = Field(pattern="^(vitals|consultation)$")
+    patient_id: int | None = Field(default=None, gt=0)
+    appointment_id: int | None = Field(default=None, gt=0)
+    workflow: str = Field(pattern="^(vitals|consultation|standalone)$")
+    patient_language: str | None = None
 
 
 class OwnerRequest(BaseModel):
@@ -87,12 +88,15 @@ class ActivityRequest(BaseModel):
 
 
 def context_info(db: Session, context: TranslatorContext):
-    patient = db.get(Patient, context.patient_id)
-    selected = language(patient.maternal_language) if patient else None
-    if not patient or not selected or selected[0] != context.patient_language:
-        raise HTTPException(410, "Clinical context is no longer available.")
+    patient = db.get(Patient, context.patient_id) if context.patient_id is not None else None
+    selected = language(patient.maternal_language) if patient else language(context.patient_language)
+    if not selected or selected[0] != context.patient_language or selected[0] == "es":
+        raise HTTPException(410, "Translator context is no longer available.")
     expires_at = context.expires_at.replace(tzinfo=timezone.utc) if context.expires_at.tzinfo is None else context.expires_at
-    return {"id": context.id, "patient": {"id": patient.id, "display_name": f"{patient.first_name} {patient.last_name}"}, "patient_language": {"code": selected[0], "label": selected[1]}, "professional_language": {"code": "es-BO", "label": "Castellano"}, "expires_at": expires_at.isoformat(), "lease_seconds": settings.translator_context_ttl_seconds}
+    result = {"id": context.id, "patient_language": {"code": selected[0], "label": selected[1]}, "professional_language": {"code": "es-BO", "label": "Castellano"}, "expires_at": expires_at.isoformat(), "lease_seconds": settings.translator_context_ttl_seconds}
+    if patient:
+        result["patient"] = {"id": patient.id, "display_name": f"{patient.first_name} {patient.last_name}"}
+    return result
 
 
 def active_context(db: Session, context_id: str, actor: User, *, lock: bool = False):
@@ -103,7 +107,7 @@ def active_context(db: Session, context_id: str, actor: User, *, lock: bool = Fa
     now = datetime.now(timezone.utc)
     expiry = context.expires_at.replace(tzinfo=timezone.utc) if context and context.expires_at.tzinfo is None else context.expires_at if context else now
     if not context or context.actor_id != actor.id or context.status != "active" or expiry <= now or not context_authorized(db, actor, context):
-        raise HTTPException(410, "Clinical context is no longer available.")
+        raise HTTPException(410, "Translator context is no longer available.")
     return context
 
 
@@ -124,12 +128,22 @@ def availability(patient_id: int, appointment_id: int, workflow: str, db: Sessio
 
 @router.post("/contexts")
 def create_context(payload: ContextRequest, db: Session = Depends(get_db), actor: User = Depends(get_current_user)):
-    linked = authorized(db, actor, payload.patient_id, payload.appointment_id, payload.workflow)
-    if not linked:
-        raise HTTPException(403, "Not authorized for this clinical context.")
-    selected = language(linked[0].maternal_language)
+    standalone = payload.workflow == "standalone"
+    if standalone:
+        if payload.patient_id is not None or payload.appointment_id is not None or payload.patient_language is None:
+            raise HTTPException(422, "Standalone translator requires only a language.")
+        if not ({"Administrative staff", "Administrator"} & {role.name for role in actor.roles}):
+            raise HTTPException(403, "Not authorized for standalone translation.")
+        selected = language(payload.patient_language)
+    else:
+        if payload.patient_id is None or payload.appointment_id is None or payload.patient_language is not None:
+            raise HTTPException(422, "Clinical translator requires a patient and appointment.")
+        linked = authorized(db, actor, payload.patient_id, payload.appointment_id, payload.workflow)
+        if not linked:
+            raise HTTPException(403, "Not authorized for this clinical context.")
+        selected = language(linked[0].maternal_language)
     if not selected or selected[0] == "es" or not settings.openai_api_key or not settings.translator_configuration_valid:
-        raise HTTPException(409, "Translator is unavailable for this clinical context.")
+        raise HTTPException(409, "Translator is unavailable for this context.")
     now = datetime.now(timezone.utc)
     owner = secrets.token_urlsafe(32)
     context = TranslatorContext(id=uuid.uuid4().hex, actor_id=actor.id, patient_id=payload.patient_id, appointment_id=payload.appointment_id, workflow=payload.workflow, patient_language=selected[0], owner_hash=hashlib.sha256(owner.encode()).hexdigest(), expires_at=now + timedelta(seconds=settings.translator_context_ttl_seconds), status="active")
@@ -172,12 +186,23 @@ def create_call(context_id: str, payload: CallRequest, db: Session = Depends(get
     db.scalar(select(User).where(User.id == actor.id).with_for_update())
     context = active_context(db, context_id, actor, lock=True)
     now = datetime.now(timezone.utc)
-    unresolved = db.scalar(select(TranslatorCall.id).where(
+    unresolved = db.scalar(select(TranslatorCall).where(
         TranslatorCall.actor_id == actor.id,
         TranslatorCall.status.in_(("creating", "active", "unconfirmed")),
-    ).limit(1))
+    ).with_for_update().limit(1))
     if unresolved:
-        raise HTTPException(429, "A translation call is still outstanding.")
+        stale = (
+            unresolved.status == "unconfirmed"
+            or unresolved.context_id != context.id
+            or now - aware(unresolved.started_at) >= timedelta(seconds=settings.openai_realtime_max_session_seconds)
+            or now - aware(unresolved.last_activity_at) >= timedelta(seconds=settings.openai_realtime_idle_timeout_seconds)
+        )
+        if stale:
+            close_metadata(db, unresolved, now=now)
+            db.flush()
+        if unresolved.status in ("creating", "active", "unconfirmed"):
+            db.commit()
+            raise HTTPException(429, "A translation call is still outstanding.")
     count = db.scalar(select(func.count()).select_from(TranslatorCall).where(
         TranslatorCall.actor_id == actor.id,
         TranslatorCall.started_at >= now - timedelta(minutes=1),
@@ -219,7 +244,7 @@ def create_call(context_id: str, payload: CallRequest, db: Session = Depends(get
         context = active_context(db, context_id, actor, lock=True)
         current = db.scalar(select(TranslatorCall).where(TranslatorCall.id == reservation_id).with_for_update().execution_options(populate_existing=True))
         if not current or current.status != "creating" or datetime.now(timezone.utc) - now >= timedelta(seconds=settings.openai_realtime_max_session_seconds):
-            raise HTTPException(410, "Clinical context is no longer available.")
+            raise HTTPException(410, "Translator context is no longer available.")
         current.provider_call_id = provider_id
         current.status = "active"
         current.last_activity_at = datetime.now(timezone.utc)
