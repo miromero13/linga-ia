@@ -105,3 +105,46 @@ def test_duplicate_user_link_and_forbidden_write_preserve_data(staff_api):
     assert len(records) == 1 and records[0].full_name == "Reader One"
     assert len(read_audit_events()) == 2
     db.close()
+
+
+def test_list_staff_excludes_administrative_staff(staff_api):
+    client, factory, tokens = staff_api
+    headers = auth(tokens["admin"])
+    assert (
+        client.post(
+            "/staff",
+            json={"email": "doc@example.com", "password": "password", "role": "Physician", "full_name": "Dr. Uno", "position": "Médico"},
+            headers=headers,
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            "/staff",
+            json={"email": "nurse@example.com", "password": "password", "role": "Nurse", "full_name": "Enf. Dos", "position": "Enfermera"},
+            headers=headers,
+        ).status_code
+        == 201
+    )
+
+    db = factory()
+    admin_staff_role = Role(name="Administrative staff", description="Administrative staff")
+    admin_staff_user = User(
+        email="valeria@example.com",
+        display_name="Valeria Quispe",
+        password_hash=hash_password("password"),
+        roles=[admin_staff_role],
+    )
+    db.add_all([admin_staff_role, admin_staff_user])
+    db.flush()
+    db.add(Staff(user_id=admin_staff_user.id, full_name="Valeria Quispe", position="Personal administrativo", specialty="Admisión"))
+    db.commit()
+    db.close()
+
+    response = client.get("/staff", headers=auth(tokens["reader"]))
+    assert response.status_code == 200
+    payload = response.json()
+    names = [item["full_name"] for item in payload["items"]]
+    assert payload["total"] == 2
+    assert names == ["Dr. Uno", "Enf. Dos"]
+    assert "Valeria Quispe" not in names
