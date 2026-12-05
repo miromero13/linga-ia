@@ -1,5 +1,5 @@
 import { environment } from '@/environment'
-import { refreshRequest } from '@/lib/auth-api'
+import { refreshSession } from '@/lib/auth-api'
 import { useAuthStore } from '@/stores/auth-store'
 import { userMessage } from '@/lib/user-messages'
 
@@ -29,7 +29,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit, allowRefre
   const payload = (await response.json().catch(() => null)) as { detail?: unknown } | null
   if (response.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
     try {
-      const refreshed = await refreshRequest()
+      const refreshed = await refreshSession()
       useAuthStore.getState().setSession(refreshed.access_token, refreshed.user)
       return apiRequest<T>(path, init, false)
     } catch {

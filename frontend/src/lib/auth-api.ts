@@ -50,6 +50,17 @@ export function refreshRequest(): Promise<AuthResponse> {
   return requestAuth<AuthResponse>('/auth/refresh', { method: 'POST' })
 }
 
+let refreshPromise: Promise<AuthResponse> | null = null
+
+export function refreshSession(): Promise<AuthResponse> {
+  if (!refreshPromise) {
+    refreshPromise = refreshRequest().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
 export function logoutRequest(): Promise<void> {
   return requestAuth<void>('/auth/logout', { method: 'POST' })
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { loginRequest, logoutRequest, refreshRequest } from '@/lib/auth-api'
+import { loginRequest, logoutRequest, refreshSession } from '@/lib/auth-api'
 
 export type AuthUser = {
   id: number
@@ -28,7 +28,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   setSession: (accessToken, user) => set({ accessToken, user, status: 'authenticated' }),
   hydrateSession: async () => {
     try {
-      const response = await refreshRequest()
+      const response = await refreshSession()
       set({ accessToken: response.access_token, user: response.user, status: 'authenticated' })
     } catch {
       set({ accessToken: null, user: null, status: 'unauthenticated' })
