@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Download, Plus } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiRequest } from '@/lib/api-client'
+import { downloadPdfReport } from '@/lib/pdf-report'
 import { statusLabel } from '@/lib/ui-labels'
+import { useAuthStore } from '@/stores/auth-store'
 
 type Staff = { id: number; user_id: number | null; full_name: string; position: string; specialty: string | null; status: string }
 type StaffList = { items: Staff[]; total: number }
@@ -20,6 +22,40 @@ export function StaffPage() {
   const [form, setForm] = useState({ email: '', password: '', role: '', full_name: '', position: '', specialty: '' })
   const [error, setError] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const currentUser = useAuthStore((state) => state.user)
+
+  function exportReport() {
+    downloadPdfReport({
+      filenamePrefix: 'reporte-personal-clinico',
+      title: 'Reporte de Personal Clínico',
+      subtitle: 'Directorio de médicos y enfermería registrados',
+      generatedBy: currentUser?.display_name || currentUser?.email,
+      filterSummary: search.trim() ? `Filtro de búsqueda: "${search.trim()}"` : 'Todo el personal clínico',
+      kpis: [
+        { label: 'Total personal clínico', value: staff.length },
+        { label: 'Activos', value: staff.filter((item) => item.status === 'active').length },
+        { label: 'Inactivos', value: staff.filter((item) => item.status !== 'active').length },
+      ],
+      sections: [
+        {
+          title: 'Directorio de médicos y enfermería',
+          columns: [
+            { header: 'Nombre', widthWeight: 2.2 },
+            { header: 'Cargo', widthWeight: 1.4 },
+            { header: 'Especialidad', widthWeight: 1.8 },
+            { header: 'Estado', widthWeight: 0.9 },
+          ],
+          rows: staff.map((profile) => [
+            profile.full_name,
+            profile.position,
+            profile.specialty || '—',
+            statusLabel(profile.status),
+          ]),
+          emptyMessage: 'No hay personal clínico registrado.',
+        },
+      ],
+    })
+  }
 
   async function loadStaff(term = search) {
     try {
@@ -67,7 +103,10 @@ export function StaffPage() {
           <h1 className="mt-1 text-xl font-semibold tracking-tight">Personal clínico</h1>
           <p className="mt-1 text-muted-foreground">Mantené los perfiles de médicos y enfermería junto con sus cuentas de acceso.</p>
         </div>
-        <Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Crear personal clínico</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="h-9 gap-2 px-3" type="button" onClick={exportReport}><Download className="size-4" aria-hidden="true" />Descargar reporte</Button>
+          <Button className="h-9 gap-2 px-3" onClick={() => setCreateOpen(true)}><Plus className="size-4" aria-hidden="true" />Crear personal clínico</Button>
+        </div>
       </header>
       {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

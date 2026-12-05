@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { addDays, addWeeks, endOfWeek, format, isSameDay, startOfDay, startOfWeek } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { apiRequest } from '@/lib/api-client'
+import { downloadPdfReport } from '@/lib/pdf-report'
 import { useAuthStore } from '@/stores/auth-store'
 import { VitalSignDialog } from '@/features/vitals/vital-sign-dialog'
 import { TranslatorButton } from '@/features/translator/translator-button'
@@ -182,10 +183,46 @@ export function AppointmentsPage() {
     return <article key={appointment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><p className="font-medium">{patient ? `${patient.first_name} ${patient.last_name}` : appointment.patient_name}</p><p className="text-sm text-muted-foreground">{format(appointmentDate(appointment), "EEEE d 'de' MMMM · HH:mm", { locale: es })} · {clinician?.full_name || appointment.physician_name}</p><p className="text-sm">{appointment.reason} · {statusLabels[appointment.status] || appointment.status}</p>{appointment.reschedule_reason && <p className="text-sm text-muted-foreground">Motivo de reprogramación: {appointment.reschedule_reason}</p>}</div><div className="flex flex-wrap items-center gap-2">{isPhysician && appointment.status === 'ready_for_consultation' && appointment.consultation_id === null && <><Button variant="outline" size="sm" render={<Link to={`/patients/${appointment.patient_id}`} />}>Ver datos</Button><Button variant="outline" size="sm" type="button" onClick={() => openConsultationDialog(appointment)}>Agregar consulta</Button></>}{isNurse && appointment.status === 'scheduled' && appointment.vital_sign_id === null && <><Button variant="outline" size="sm" type="button" onClick={() => setVitalAppointment(appointment)}>Agregar signos vitales</Button></>}{canManage && appointment.status === 'scheduled' && <><Button variant="outline" size="sm" type="button" onClick={() => openRescheduleDialog(appointment)}>Reprogramar</Button><Button variant="destructive" size="sm" type="button" onClick={() => setCancellationAppointment(appointment)}>Cancelar cita</Button></>}</div></article>
   }
 
+  function exportReport() {
+    downloadPdfReport({
+      filenamePrefix: 'reporte-citas',
+      title: 'Reporte de Citas',
+      subtitle: 'Agenda de turnos y estado de atención clínica',
+      generatedBy: user?.display_name || user?.email,
+      filterSummary: `Total de citas en agenda: ${appointments.length}`,
+      kpis: [
+        { label: 'Citas totales', value: appointments.length },
+        { label: 'Pend. signos vitales', value: appointments.filter((item) => item.status === 'scheduled').length },
+        { label: 'Listas p/ consulta', value: appointments.filter((item) => item.status === 'ready_for_consultation').length },
+        { label: 'Finalizadas', value: appointments.filter((item) => item.status === 'completed' || item.consultation_id !== null).length },
+      ],
+      sections: [
+        {
+          title: 'Detalle de citas programadas',
+          columns: [
+            { header: 'Fecha y hora', widthWeight: 1.3 },
+            { header: 'Paciente', widthWeight: 1.6 },
+            { header: 'Médico', widthWeight: 1.5 },
+            { header: 'Motivo', widthWeight: 1.8 },
+            { header: 'Estado', widthWeight: 1.4 },
+          ],
+          rows: appointments.map((item) => [
+            format(appointmentDate(item), 'dd/MM/yyyy HH:mm'),
+            item.patient_name,
+            item.physician_name,
+            item.reason,
+            statusLabels[item.status] || item.status,
+          ]),
+          emptyMessage: 'No hay citas registradas.',
+        },
+      ],
+    })
+  }
+
   if (!canRead) return <main className="mx-2 w-auto space-y-6 px-6 py-10"><h1 className="text-xl font-semibold">Acceso denegado</h1><p>Tu cuenta no tiene permiso para consultar los turnos.</p></main>
 
   return <main className="mx-2 w-auto space-y-6 px-6 py-10 text-foreground">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold">{title}</h1><p className="text-muted-foreground">{description}</p></div>{canManage && <Button className="h-9 gap-2 px-3" type="button" onClick={openCreateDialog}><Plus className="size-4" aria-hidden="true" />Programar cita</Button>}</header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold">{title}</h1><p className="text-muted-foreground">{description}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" className="h-9 gap-2 px-3" type="button" onClick={exportReport}><Download className="size-4" aria-hidden="true" />Descargar reporte</Button>{canManage && <Button className="h-9 gap-2 px-3" type="button" onClick={openCreateDialog}><Plus className="size-4" aria-hidden="true" />Programar cita</Button>}</div></header>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-sm"><div className="flex min-w-0 items-center gap-2"><Button variant="ghost" size="icon" type="button" onClick={() => movePeriod(-1)} aria-label={viewMode === 'day' ? 'Día anterior' : 'Semana anterior'}><ChevronLeft className="size-4" /></Button><Popover><PopoverTrigger render={<Button variant="ghost" className="h-auto min-w-0 justify-start px-2 py-1 text-left" />}>{viewMode === 'day' ? <span className="text-base font-semibold capitalize">{format(activeDate, "EEEE d 'de' MMMM", { locale: es })}</span> : <span className="text-base font-semibold">{`Semana del ${format(weekStart, 'd MMM', { locale: es })} al ${format(weekEnd, 'd MMM', { locale: es })}`}</span>}</PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><ScheduleCalendar mode="single" selected={activeDate} defaultMonth={activeDate} onSelect={(date) => date && selectDate(date)} locale={es} weekStartsOn={1} /></PopoverContent></Popover><Button variant="ghost" size="icon" type="button" onClick={() => movePeriod(1)} aria-label={viewMode === 'day' ? 'Día siguiente' : 'Semana siguiente'}><ChevronRight className="size-4" /></Button><Button variant="outline" size="sm" type="button" onClick={() => selectDate(new Date())}>Hoy</Button></div><div className="flex rounded-lg border p-1"><Button variant={viewMode === 'day' ? 'secondary' : 'ghost'} size="sm" type="button" onClick={() => setViewMode('day')}>Día</Button><Button variant={viewMode === 'week' ? 'secondary' : 'ghost'} size="sm" type="button" onClick={() => setViewMode('week')}>Semana</Button></div></div>
